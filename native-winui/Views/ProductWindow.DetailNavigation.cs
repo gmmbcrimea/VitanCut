@@ -6,7 +6,7 @@ namespace VitanCut.WinUI.Views;
 
 public sealed partial class ProductWindow
 {
-    private enum DetailFocus { Name, Material }
+    private enum DetailFocus { Name, Material, Row }
 
     private bool FocusEditorAnchor()
     {
@@ -31,7 +31,7 @@ public sealed partial class ProductWindow
             if (!IsCurrent()) return;
             var index = _detailRows.IndexOf(row);
             if (index < 0) return;
-            if (focus == DetailFocus.Name && DetailsHorizontalScroll.Value > 0)
+            if (focus is DetailFocus.Name or DetailFocus.Row && DetailsHorizontalScroll.Value > 0)
                 DetailsHorizontalScroll.Value = 0;
             DetailsRowsPanel.UpdateLayout();
             if (DetailsRowsPanel.GetOrCreateElement(index) is not FrameworkElement host) return;
@@ -54,6 +54,15 @@ public sealed partial class ProductWindow
                     if (DetailsRowsPanel.TryGetElement(currentIndex) is FrameworkElement { IsLoaded: true } realized &&
                         ReferenceEquals(row.Container?.Tag, row) && !IsDetailVisible(realized))
                         ProductEditorMotion.BringIntoView(realized, 0.5);
+                    if (focus == DetailFocus.Row)
+                    {
+                        if (DetailsRowsPanel.TryGetElement(currentIndex) is Microsoft.UI.Xaml.Controls.ContentControl rowHost)
+                        {
+                            rowHost.IsTabStop = true;
+                            rowHost.Focus(FocusState.Programmatic);
+                        }
+                        return;
+                    }
                     if (focus == DetailFocus.Name)
                     {
                         if (ReferenceEquals(row.Container?.Tag, row) && row.NameBox is { IsLoaded: true } nameBox &&

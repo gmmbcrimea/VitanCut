@@ -14,6 +14,28 @@ public sealed partial class MainWindow
     private bool _projectWorkListLayoutQueued;
     private bool _updatingProjectQuantity;
     private bool _deletingProjectProducts;
+    private async void PasteProjectProducts()
+    {
+        if (SelectedProject is not { } project || !ProjectClipboard.HasProducts) return;
+        try
+        {
+            var inserted = App.Projects.PasteProducts(project);
+            FillProjectCard();
+            ProductsList.SelectedItems.Clear();
+            foreach (var product in inserted) ProductsList.SelectedItems.Add(product);
+            if (inserted.LastOrDefault() is not { } last) return;
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            {
+                if (SelectedProject?.Id != project.Id || !ProductsList.SelectedItems.Contains(last)) return;
+                ProductsList.ScrollIntoView(last);
+                ProductsList.UpdateLayout();
+                if (ProductsList.ContainerFromItem(last) is ListViewItem container)
+                    container.Focus(FocusState.Programmatic);
+                else ProductsList.Focus(FocusState.Programmatic);
+            });
+        }
+        catch (Exception error) { await _dialogs.ShowMessageAsync(UiText.Get("Не удалось сохранить"), error.Message); }
+    }
 
     private void QueueProjectWorkListLayout()
     {

@@ -173,6 +173,20 @@ public sealed partial class ProductWindow : Window
         _catalogEditor = catalogEditor;
 
         InitializeComponent();
+        ConfigureDetailReorderViewport();
+        EditorClipboardKeys.Attach(Root, CopySelectedDetails, PasteCopiedDetails);
+        DetailsRowsPanel.ContextRequested += (_, args) =>
+        {
+            if (args.Handled) return;
+            var viewport = HoldCommandViewport();
+            var menu = new MenuFlyout();
+            menu.Closed += (_, _) => ReleaseCommandViewport(viewport);
+            var paste = new MenuFlyoutItem { Text = UiText.Get("Вставить"), IsEnabled = ProjectClipboard.HasDetails };
+            paste.Click += (_, _) => PasteCopiedDetails();
+            menu.Items.Add(paste);
+            menu.ShowAt(DetailsRowsPanel);
+            args.Handled = true;
+        };
         DetailsRowsPanel.ItemsSource = _detailRows;
         App.UiPerformance.Trace(UiLifecycle.ProductOpened);
         TraceMaterial("editor.open", outcome: _catalogEditor ? "catalog" : "project", value: _sourceProduct.Details.Count);

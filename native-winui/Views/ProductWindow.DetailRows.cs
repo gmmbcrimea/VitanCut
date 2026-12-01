@@ -110,6 +110,8 @@ public sealed partial class ProductWindow
 
     private void DetailElementClearing(ItemsRepeater sender, ItemsRepeaterElementClearingEventArgs args)
     {
+        if (args.Element is ContentControl { Tag: DetailRowView clearing } && clearing.Container == _detailDropMarker)
+            ClearDetailDropMarker();
         if (args.Element is ContentControl { Tag: DetailRowView view }) view.Unbind();
         // Keep the native control subtree in the recycled template container.
         // ItemsRepeater supplies that same container when another detail enters view.
@@ -264,7 +266,10 @@ public sealed partial class ProductWindow
         border.ContextRequested += (_, args) =>
         {
             if (border.Tag is not DetailRow activeRow) return;
-            var menu = border.ContextFlyout ??= CreateDetailContextMenu(activeRow);
+            var viewport = HoldCommandViewport();
+            if (!_clipboardSelection.Contains(activeRow)) SelectDetailRow(activeRow);
+            var menu = CreateDetailContextMenu(activeRow);
+            menu.Closed += (_, _) => ReleaseCommandViewport(viewport);
             menu.AreOpenCloseAnimationsEnabled = _motion.AllowsAnimations;
             if (args.TryGetPosition(border, out var point))
                 menu.ShowAt(border, new FlyoutShowOptions { Position = point });
@@ -297,6 +302,7 @@ public sealed partial class ProductWindow
         var nameCell = new Grid { ColumnSpacing = 6 };
         nameCell.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         nameCell.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        nameBox.Margin = new Thickness(24, 0, 0, 0);
         nameCell.Children.Add(nameBox);
         var edgeButton = new Button { Content = UiText.Get("Кромка"), VerticalAlignment = VerticalAlignment.Center };
         row.EdgeBandButton = edgeButton;
@@ -472,6 +478,8 @@ public sealed partial class ProductWindow
         grid.Children.Add(calculationCell);
 
         border.Child = grid;
+        InitializeDetailTranslation(border);
+        ConfigureDetailDrag(border, nameCell);
         if (row.Detail.IsGeneratedEdgeBand)
         {
             nameBox.IsReadOnly = true;
@@ -520,6 +528,7 @@ public sealed partial class ProductWindow
         {
             if (border.Tag is null) return;
             bindingVersion++;
+            ResetDetailDragAnimation(border);
             ReleaseDetailRowView(row);
             border.Tag = null;
             border.ContextFlyout = null;
@@ -589,6 +598,12 @@ public sealed partial class ProductWindow
     private MenuFlyout CreateDetailContextMenu(DetailRow row)
     {
         var flyout = new MenuFlyout();
+        var copy = new MenuFlyoutItem { Text = UiText.Get("Скопировать"), IsEnabled = !row.Detail.IsGeneratedEdgeBand && !row.Detail.IsGeneratedLeg };
+        copy.Click += (_, _) => CopySelectedDetails();
+        var paste = new MenuFlyoutItem { Text = UiText.Get("Вставить"), IsEnabled = ProjectClipboard.HasDetails };
+        paste.Click += (_, _) => PasteCopiedDetails();
+        flyout.Items.Add(copy);
+        flyout.Items.Add(paste);
         var add = new MenuFlyoutItem { Text = UiText.Get("Добавить") };
         add.Click += AddDetailClick;
         var edit = new MenuFlyoutItem { Text = UiText.Get("Изменить") };
@@ -608,12 +623,20 @@ public sealed partial class ProductWindow
     {
         if (sender is Border { Tag: DetailRow row })
         {
-            SelectDetailRow(row);
+            SelectClipboardRow(row);
         }
     }
 
     private void SelectDetailRow(DetailRow row)
     {
+        if (ClipboardModifierDown(Windows.System.VirtualKey.Control) || ClipboardModifierDown(Windows.System.VirtualKey.Shift)) return;
+        if (!_clipboardSelection.Contains(row))
+        {
+            _clipboardSelection.Clear();
+            _clipboardSelection.Add(row);
+            _clipboardAnchor = row;
+            UpdateDetailSelectionVisuals();
+        }
         if (ReferenceEquals(_selectedDetailRow, row)) return;
         var previous = _selectedDetailRow;
         _selectedDetailRow = row;
@@ -628,6 +651,7 @@ public sealed partial class ProductWindow
         var element = e.OriginalSource as DependencyObject;
         for (; element is not null && element != Root; element = VisualTreeHelper.GetParent(element))
         {
+            if (element is FrameworkElement dragHandle && ReferenceEquals(dragHandle.Tag, DetailDragHandle)) return;
             // Leave native input, buttons, popups and scrollbars in charge of their own focus.
             if (element is Control control && control is not ScrollViewer && control.GetType() != typeof(ContentControl)) return;
             if (element is Border { Tag: DetailRow row }) clickedRow = row;
@@ -648,7 +672,7 @@ public sealed partial class ProductWindow
     private void UpdateDetailSelectionVisual(DetailRow row)
     {
         if (row.Container is null) return;
-        var brush = row == _selectedDetailRow ? (Brush)Application.Current.Resources["AppAccentBrush"] : null;
+        var brush = _clipboardSelection.Contains(row) ? (Brush)Application.Current.Resources["AppAccentBrush"] : null;
         if (!ReferenceEquals(row.Container.BorderBrush, brush)) row.Container.BorderBrush = brush;
     }
 

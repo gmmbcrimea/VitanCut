@@ -111,6 +111,20 @@ public sealed class ProjectService(AppState state)
         });
     }
 
+    public IReadOnlyList<Product> PasteProducts(Project project)
+    {
+        project = Resolve(project);
+        var copies = ProjectClipboard.PasteProducts();
+        if (copies.Count == 0) return copies;
+        state.CommitMutation(() =>
+        {
+            foreach (var copy in copies) ProjectDetailPricing.Capture(state, copy);
+            project.Products.AddRange(copies);
+            Touch(project);
+        });
+        return copies;
+    }
+
     public void SaveCutLayout(Project project, IEnumerable<CutLayoutOverride> layout)
     {
         project = Resolve(project);

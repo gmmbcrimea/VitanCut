@@ -165,6 +165,8 @@ public sealed partial class MainWindow : Window
         MaterialUnitBox.SelectionChanged += MaterialUnitChanged;
         ConfigureNestedScrolling();
         ConfigureContextMenuSelection();
+        EditorClipboardKeys.Attach(ProductsList,
+            () => ProjectClipboard.CopyProducts(ProductsList.SelectedItems.OfType<Product>()), PasteProjectProducts);
         LoadSettings();
         RefreshCustomers();
         RefreshProjects(select: null, allowAutoSelect: false);
@@ -688,6 +690,10 @@ public sealed partial class MainWindow : Window
 
         if (list == ProductsList)
         {
+            Add("Скопировать", () => ProjectClipboard.CopyProducts(ProductsList.SelectedItems.OfType<Product>()));
+            ((MenuFlyoutItem)menu.Items.Last()).IsEnabled = ProductsList.SelectedItems.Count > 0;
+            Add("Вставить", PasteProjectProducts);
+            ((MenuFlyoutItem)menu.Items.Last()).IsEnabled = ProjectClipboard.HasProducts && SelectedProject is not null;
             var selected = ProductsList.SelectedItems.OfType<Product>().ToList();
             var multiple = selected.Count > 1;
             Add("Добавить", () => AddProductClick(list, new RoutedEventArgs()));
