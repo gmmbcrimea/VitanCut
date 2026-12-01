@@ -689,18 +689,40 @@
   <ComboBoxItem Content="Español" Tag="es" />
   <ComboBoxItem Content="简体中文" Tag="zh-Hans" />
 </ComboBox>
-<Grid ColumnSpacing="12"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-<ComboBox x:Name="ThemeBox" Header="Тема приложения" HorizontalAlignment="Stretch" SelectionChanged="ThemeChanged" SelectedIndex="-1" l10n:UiLocalization.Properties="Header"><ComboBoxItem Content="Системная" Tag="auto" l10n:UiLocalization.Properties="Content"/><ComboBoxItem Content="Светлая" Tag="light" l10n:UiLocalization.Properties="Content"/><ComboBoxItem Content="Тёмная" Tag="dark" l10n:UiLocalization.Properties="Content"/></ComboBox>
-<ComboBox x:Name="AccentBox" Grid.Column="1" Header="Акцентный цвет" HorizontalAlignment="Stretch" SelectionChanged="AccentChanged" l10n:UiLocalization.Properties="Header"/></Grid>
+<StackPanel Spacing="4">
+  <TextBlock Text="Тема приложения" l10n:UiLocalization.Properties="Text"/>
+  <RadioButtons x:Name="ThemeSelector" MaxColumns="3" HorizontalAlignment="Left" SelectionChanged="ThemeChanged"
+                AutomationProperties.Name="Тема приложения" l10n:UiLocalization.Properties="AutomationProperties.Name">
+    <RadioButton Content="Светлая" Style="{StaticResource AppearancePreviewOptionStyle}" l10n:UiLocalization.Properties="Content">
+      <RadioButton.Tag><controls:InterfaceScalePreview Appearance="light" /></RadioButton.Tag>
+    </RadioButton>
+    <RadioButton Content="Тёмная" Style="{StaticResource AppearancePreviewOptionStyle}" l10n:UiLocalization.Properties="Content">
+      <RadioButton.Tag><controls:InterfaceScalePreview Appearance="dark" /></RadioButton.Tag>
+    </RadioButton>
+    <RadioButton Content="Авто" Style="{StaticResource AppearancePreviewOptionStyle}" ToolTipService.ToolTip="Системная" l10n:UiLocalization.Properties="Content,ToolTipService.ToolTip">
+      <RadioButton.Tag><controls:InterfaceScalePreview Appearance="auto" /></RadioButton.Tag>
+    </RadioButton>
+  </RadioButtons>
+</StackPanel>
+<StackPanel Spacing="4">
+  <TextBlock Text="Акцентный цвет" l10n:UiLocalization.Properties="Text"/>
+  <RadioButtons x:Name="AccentSelector" MaxColumns="10" SelectionChanged="AccentChanged"
+                AutomationProperties.Name="Акцентный цвет" l10n:UiLocalization.Properties="AutomationProperties.Name"/>
+</StackPanel>
 <StackPanel Spacing="4">
   <TextBlock Text="Масштаб" l10n:UiLocalization.Properties="Text"/>
-  <Slider x:Name="InterfaceScaleSlider" Minimum="0" Maximum="2" StepFrequency="1" TickFrequency="1" TickPlacement="Outside"
-          Value="1" ValueChanged="InterfaceScaleChanged" AutomationProperties.Name="Масштаб" l10n:UiLocalization.Properties="AutomationProperties.Name"/>
-  <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-    <TextBlock Text="Компактный" l10n:UiLocalization.Properties="Text"/>
-    <TextBlock Grid.Column="1" Text="Обычный" HorizontalAlignment="Center" l10n:UiLocalization.Properties="Text"/>
-    <TextBlock Grid.Column="2" Text="Крупный" HorizontalAlignment="Right" l10n:UiLocalization.Properties="Text"/>
-  </Grid>
+  <RadioButtons x:Name="InterfaceScaleSelector" MaxColumns="3" SelectedIndex="1" HorizontalAlignment="Left"
+                SelectionChanged="InterfaceScaleChanged" AutomationProperties.Name="Масштаб" l10n:UiLocalization.Properties="AutomationProperties.Name">
+    <RadioButton Content="Компактный" Style="{StaticResource AppearancePreviewOptionStyle}" l10n:UiLocalization.Properties="Content">
+      <RadioButton.Tag><controls:InterfaceScalePreview Density="0.75" /></RadioButton.Tag>
+    </RadioButton>
+    <RadioButton Content="Обычный" Style="{StaticResource AppearancePreviewOptionStyle}" l10n:UiLocalization.Properties="Content">
+      <RadioButton.Tag><controls:InterfaceScalePreview Density="1" /></RadioButton.Tag>
+    </RadioButton>
+    <RadioButton Content="Крупный" Style="{StaticResource AppearancePreviewOptionStyle}" l10n:UiLocalization.Properties="Content">
+      <RadioButton.Tag><controls:InterfaceScalePreview Density="1.4" /></RadioButton.Tag>
+    </RadioButton>
+  </RadioButtons>
 </StackPanel>
 <Grid ColumnSpacing="12"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
   <ToggleSwitch x:Name="AcrylicBackgroundSwitch" Header="Прозрачность интерфейса" Toggled="AcrylicBackgroundToggled" l10n:UiLocalization.Properties="Header"/>

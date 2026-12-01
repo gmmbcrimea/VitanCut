@@ -123,7 +123,7 @@ public sealed partial class MainWindow : Window
             ("catalog", CatalogPage, CatalogTabButton, false),
             ("settings", SettingsPage, SettingsTabButton, true));
         _settingsPage = new SettingsPageController(
-            ContentHost, ThemeBox, AccentBox, InterfaceScaleSlider, AnimationsSwitch, CutExportFormatBox, DetailingExportFormatBox, CutTrimBox, CutGapBox,
+            ContentHost, ThemeSelector, AccentSelector, InterfaceScaleSelector, AnimationsSwitch, CutExportFormatBox, DetailingExportFormatBox, CutTrimBox, CutGapBox,
             AppearancePanel, CuttingPanel, DetailingPanel, DatabasePanel,
             ProjectsPage, CustomersPage, MaterialsPage, CatalogPage, SettingsPage);
         _dialogs = new DialogService(() => Root.XamlRoot, App.Catalog, () => WindowNative.GetWindowHandle(this));
@@ -257,9 +257,13 @@ public sealed partial class MainWindow : Window
         header.Children.Add(text);
 
         var panel = new StackPanel { Spacing = 12 };
+        var hotfix = ConfigureUpdateChannels(panel);
         panel.Children.Add(header);
-        ConfigureUpdateChannels(panel);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        hotfix.VerticalAlignment = VerticalAlignment.Bottom;
+        _checkUpdatesButton.VerticalAlignment = VerticalAlignment.Bottom;
+        _installUpdateButton.VerticalAlignment = VerticalAlignment.Bottom;
+        actions.Children.Add(hotfix);
         actions.Children.Add(_checkUpdatesButton);
         actions.Children.Add(_installUpdateButton);
         panel.Children.Add(actions);
@@ -1590,7 +1594,7 @@ public sealed partial class MainWindow : Window
 
     private void LoadSettings()
     {
-        if (ThemeBox is null || AccentBox is null) return;
+        if (ThemeSelector is null || AccentSelector is null) return;
         _loadingSettings = true;
         _settingsPage.Load(App.Preferences.Current);
         LoadAppearanceOptions();
@@ -1628,24 +1632,25 @@ public sealed partial class MainWindow : Window
 
     private void ThemeChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_loadingSettings || ThemeBox.SelectedItem is not ComboBoxItem item) return;
-        App.Preferences.SetTheme(item.Tag?.ToString() ?? "auto");
+        if (_loadingSettings || ThemeSelector.SelectedIndex < 0) return;
+        App.Preferences.SetTheme(ThemeSelector.SelectedIndex switch { 0 => "light", 1 => "dark", _ => "auto" });
         App.Preferences.Apply(this);
         ApplyTitleBarForeground();
     }
 
     private void AccentChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_loadingSettings || AccentBox.SelectedItem is not ComboBoxItem item) return;
+        if (_loadingSettings || AccentSelector.SelectedItem is not RadioButton item) return;
         App.Preferences.SetAccent(item.Tag?.ToString() ?? "system");
         App.Preferences.Apply(this);
         ApplyTitleBarForeground();
     }
 
-    private void InterfaceScaleChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+    private void InterfaceScaleChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loadingSettings || _settingsPage is null) return;
-        App.Preferences.SetInterfaceScale(InterfaceScaleSlider.Value switch { < .5 => "compact", > 1.5 => "large", _ => "normal" });
+        if (InterfaceScaleSelector.SelectedIndex < 0) return;
+        App.Preferences.SetInterfaceScale(InterfaceScaleSelector.SelectedIndex switch { 0 => "compact", 2 => "large", _ => "normal" });
         ApplyCompactMode();
     }
 

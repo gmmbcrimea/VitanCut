@@ -232,6 +232,69 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <Style x:Key="AppearancePreviewOptionStyle" TargetType="RadioButton">
+      <Setter Property="MinWidth" Value="108" />
+      <Setter Property="UseSystemFocusVisuals" Value="True" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <StackPanel x:Name="OptionSurface" Spacing="8" Padding="4" Background="Transparent">
+              <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                  <VisualState x:Name="Normal" />
+                  <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="PreviewFrame.BorderBrush" Value="{StaticResource AppTextBrush}"/></VisualState.Setters></VisualState>
+                  <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="OptionSurface.Opacity" Value="0.75"/></VisualState.Setters></VisualState>
+                  <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="OptionSurface.Opacity" Value="0.4"/></VisualState.Setters></VisualState>
+                </VisualStateGroup>
+                <VisualStateGroup x:Name="CheckStates">
+                  <VisualState x:Name="Unchecked" />
+                  <VisualState x:Name="Checked"><VisualState.Setters>
+                    <Setter Target="SelectionFrame.Opacity" Value="1"/>
+                    <Setter Target="Caption.FontWeight" Value="SemiBold"/>
+                  </VisualState.Setters></VisualState>
+                </VisualStateGroup>
+              </VisualStateManager.VisualStateGroups>
+              <Grid Width="104" Height="80">
+                <Border x:Name="PreviewFrame" BorderThickness="1" BorderBrush="{StaticResource PanelStrokeBrush}" CornerRadius="8" Padding="3">
+                  <ContentPresenter Content="{TemplateBinding Tag}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <Border x:Name="SelectionFrame" BorderThickness="3" BorderBrush="{StaticResource AppAccentBrush}" CornerRadius="8" Opacity="0" IsHitTestVisible="False" />
+              </Grid>
+              <TextBlock x:Name="Caption" Text="{TemplateBinding Content}" Foreground="{StaticResource AppTextBrush}" TextAlignment="Center" TextWrapping="Wrap" Width="104" Height="36" MaxLines="2" />
+            </StackPanel>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="AccentSwatchOptionStyle" TargetType="RadioButton">
+      <Setter Property="Width" Value="32" />
+      <Setter Property="Height" Value="32" />
+      <Setter Property="MinWidth" Value="32" />
+      <Setter Property="MinHeight" Value="32" />
+      <Setter Property="UseSystemFocusVisuals" Value="True" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Grid x:Name="SwatchSurface" Width="32" Height="32" Background="Transparent" CornerRadius="16">
+              <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                  <VisualState x:Name="Normal" />
+                  <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="SwatchSurface.Background" Value="{StaticResource SoftPanelBrush}"/></VisualState.Setters></VisualState>
+                  <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="SwatchSurface.Opacity" Value="0.75"/></VisualState.Setters></VisualState>
+                  <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="SwatchSurface.Opacity" Value="0.4"/></VisualState.Setters></VisualState>
+                </VisualStateGroup>
+                <VisualStateGroup x:Name="CheckStates">
+                  <VisualState x:Name="Unchecked" />
+                  <VisualState x:Name="Checked"><VisualState.Setters><Setter Target="SelectedSwatch.Opacity" Value="1"/></VisualState.Setters></VisualState>
+                </VisualStateGroup>
+              </VisualStateManager.VisualStateGroups>
+              <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <Ellipse x:Name="SelectedSwatch" Width="30" Height="30" Stroke="{StaticResource AppTextBrush}" StrokeThickness="2" Opacity="0" IsHitTestVisible="False" />
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="IconTextButtonStyle" TargetType="Button" BasedOn="{StaticResource UiButtonStyle}" />
     <Style x:Key="TopNavButtonStyle" TargetType="Button" BasedOn="{StaticResource IconTextButtonStyle}">
       <Setter Property="Width" Value="86" />

@@ -8,9 +8,16 @@
     <UseWinUI>true</UseWinUI>
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
   </PropertyGroup>
   <ItemGroup><PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.250916003" /></ItemGroup>
   <ItemGroup><Compile Include="../native-winui/Controllers/WindowShelfController.cs" Link="WindowShelfController.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../native-winui/Controllers/ChildWindowChrome.cs" Link="ChildWindowChrome.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../native-winui/Controllers/OwnedWindowActivator.cs" Link="OwnedWindowActivator.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../native-winui/Controls/InterfaceScalePreview.cs" Link="InterfaceScalePreview.cs" /></ItemGroup>
+  <ItemGroup>
+    <Compile Include="../native-winui/Services/AccentPicker.cs" Link="AccentPicker.cs" />
+    <Compile Include="../native-winui/Models/AccentPalette.cs" Link="AccentPalette.cs" />
+  </ItemGroup>
+  <ItemGroup><Content Include="../native-winui/App.xaml" Link="ScaleStyles.xaml" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
 </Project>

@@ -12,9 +12,9 @@ namespace VitanCut.WinUI.Controllers;
 public sealed class SettingsPageController
 {
     private readonly Grid _contentHost;
-    private readonly ComboBox _theme;
-    private readonly ComboBox _accent;
-    private readonly Slider _scale;
+    private readonly RadioButtons _theme;
+    private readonly RadioButtons _accent;
+    private readonly RadioButtons _scale;
     private readonly ToggleSwitch _animations;
     private readonly ComboBox _cutExportFormat;
     private readonly ComboBox _detailingExportFormat;
@@ -28,9 +28,9 @@ public sealed class SettingsPageController
 
     public SettingsPageController(
         Grid contentHost,
-        ComboBox theme,
-        ComboBox accent,
-        Slider scale,
+        RadioButtons theme,
+        RadioButtons accent,
+        RadioButtons scale,
         ToggleSwitch animations,
         ComboBox cutExportFormat,
         ComboBox detailingExportFormat,
@@ -61,9 +61,9 @@ public sealed class SettingsPageController
 
     public void Load(AppPreferences preferences)
     {
-        _theme.SelectedIndex = preferences.Theme switch { "light" => 1, "dark" => 2, _ => 0 };
+        _theme.SelectedIndex = preferences.Theme switch { "light" => 0, "dark" => 1, _ => 2 };
         AccentPicker.Select(_accent, preferences.AccentColor);
-        _scale.Value = preferences.InterfaceScale switch { "compact" => 0, "large" => 2, _ => 1 };
+        _scale.SelectedIndex = preferences.InterfaceScale switch { "compact" => 0, "large" => 2, _ => 1 };
         _animations.IsOn = preferences.AnimationsEnabled;
         _cutExportFormat.SelectedIndex = preferences.CutExportFormat == "xlsx" ? 1 : 0;
         _detailingExportFormat.SelectedIndex = preferences.DetailingExportFormat == "xlsx" ? 1 : 0;

@@ -4,6 +4,8 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 
+namespace VitanCut.UiChecks;
+
 class Program
 {
     [STAThread]
@@ -19,8 +21,9 @@ class Program
     }
 }
 
-class Smoke : Application
+partial class Smoke : Application
 {
+    public Smoke() => InitializeComponent();
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         var window = new Window();
@@ -30,6 +33,11 @@ class Smoke : Application
         {
             window.Activate();
             await System.Threading.Tasks.Task.Delay(150);
+            if (Environment.GetEnvironmentVariable("VITANCUT_UI_SCALE_ONLY") == "1")
+            {
+                await ScaleSelectorChecks.RunAsync(window);
+                return;
+            }
             await WindowShelfChecks.RunAsync(window);
             ElementCompositionPreview.SetIsTranslationEnabled(row, true);
             var visual = ElementCompositionPreview.GetElementVisual(row);
@@ -59,6 +67,7 @@ class Smoke : Application
                 visual.Properties.InsertVector3("Translation", Vector3.Zero);
             }
             Console.WriteLine("PASS: WinUI Translation.Y initialization, animation and reset on a real row visual");
+            await ScaleSelectorChecks.RunAsync(window);
         }
         catch (Exception error) { Console.WriteLine(error); Environment.ExitCode = 1; }
         finally { window.Close(); Exit(); }

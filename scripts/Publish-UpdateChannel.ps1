@@ -63,7 +63,9 @@ try {
     $release = Invoke-Gh -Arguments @('api', "repos/$source/releases/tags/$ReleaseTag") -AllowMissing
     if (-not $release) {
         if ($ExistingStableRelease) { throw 'Stable release must be published before indexing it' }
-        Invoke-Gh -Arguments @('release','create',$ReleaseTag,'--repo',$repository,'--draft','--title',$build.version,'--notes-file',$NotesFile) | Out-Null
+        $create = @('release','create',$ReleaseTag,'--repo',$repository,'--draft','--title',$build.version,'--notes-file',$NotesFile)
+        if ($build.channel -eq 'preview') { $create += '--prerelease' }
+        Invoke-Gh -Arguments $create | Out-Null
         Invoke-Gh -Arguments @('release','upload',$ReleaseTag,$archivePath,'--repo',$repository) | Out-Null
         Invoke-Gh -Arguments @('release','edit',$ReleaseTag,'--repo',$repository,'--draft=false','--latest=false') | Out-Null
     }

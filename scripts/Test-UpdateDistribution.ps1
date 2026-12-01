@@ -67,6 +67,7 @@ try {
     $parameters = Build 'preview/base' 10
     & "$PSScriptRoot/Publish-UpdateChannel.ps1" @parameters | Out-Null
     Require ($state.Writes -eq 1 -and $state.Downloads -eq 1) 'Archive is public and verified before the index is committed'
+    Require (@($state.Calls | Where-Object { $_[0] -eq 'release' -and $_[1] -eq 'create' -and $_ -contains '--prerelease' }).Count -eq 1) 'Preview packages are marked as GitHub prereleases'
     & "$PSScriptRoot/Publish-UpdateChannel.ps1" @parameters | Out-Null
     Require ($state.Writes -eq 1) 'Retrying an indexed immutable build is idempotent'
     $parameters = Build 'preview/wrong-line' 11 'preview/another'

@@ -17,15 +17,24 @@ public sealed partial class MainWindow
     private sealed record HotfixDelay(string Id, DateTimeOffset Until);
     private string HotfixDelayPath => Path.Combine(App.Paths.DataRoot, "hotfix-delay.json");
 
-    private void ConfigureUpdateChannels(StackPanel panel)
+    private ToggleSwitch ConfigureUpdateChannels(StackPanel panel)
     {
         var hotfix = new ToggleSwitch { Header = UiText.Get("Получать хотфиксы"), IsOn = App.Preferences.Current.ReceiveHotfixes };
-        var channel = new RadioButtons { Header = UiText.Get("Ветка обновлений"), MaxColumns = 2,
-            SelectedIndex = App.Preferences.Current.UpdateChannel == "preview" ? 1 : 0 };
-        channel.Items.Add("Release"); channel.Items.Add("Preview");
-        channel.SelectedIndex = App.Preferences.Current.UpdateChannel == "preview" ? 1 : 0;
+        var segmentStyle = (Style)Application.Current.Resources["CatalogSegmentStyle"];
+        var release = new RadioButton { Content = "Release", GroupName = "UpdateChannel", Style = segmentStyle,
+            IsChecked = App.Preferences.Current.UpdateChannel != "preview" };
+        var preview = new RadioButton { Content = "Preview", GroupName = "UpdateChannel", Style = segmentStyle,
+            IsChecked = App.Preferences.Current.UpdateChannel == "preview" };
+        var segments = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
+        segments.Children.Add(release); segments.Children.Add(preview);
+        var channel = new StackPanel { Spacing = 8 };
+        channel.Children.Add(new TextBlock { Text = UiText.Get("Ветка обновлений") });
+        channel.Children.Add(new Border { HorizontalAlignment = HorizontalAlignment.Left,
+            Background = (Brush)Application.Current.Resources["SectionSurfaceBrush"],
+            BorderBrush = (Brush)Application.Current.Resources["PanelStrokeBrush"], BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(6), Padding = new Thickness(2), Child = segments });
         var description = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        void Describe() => description.Text = UiText.Get(channel.SelectedIndex == 1
+        void Describe() => description.Text = UiText.Get(preview.IsChecked == true
             ? "Последние функции и изменения. Обновления выходят чаще и могут содержать ошибки."
             : "Редкие крупные обновления с подготовленным набором новых функций и улучшений.");
         Describe();
@@ -52,16 +61,20 @@ public sealed partial class MainWindow
             }
             else { App.Preferences.SetReceiveHotfixes(true); ResetUpdateSelection(); }
         };
-        channel.SelectionChanged += (_, _) =>
+        void SelectChannel(string value)
         {
-            App.Preferences.SetUpdateChannel(channel.SelectedIndex == 1 ? "preview" : "release");
+            if (App.Preferences.Current.UpdateChannel == value) return;
+            App.Preferences.SetUpdateChannel(value);
             Describe();
             ResetUpdateSelection();
-        };
-        panel.Children.Add(hotfix); panel.Children.Add(channel); panel.Children.Add(description);
+        }
+        release.Checked += (_, _) => SelectChannel("release");
+        preview.Checked += (_, _) => SelectChannel("preview");
+        panel.Children.Add(channel); panel.Children.Add(description);
         _hotfixReminder = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
         _hotfixReminder.Tick += async (_, _) => { if (_pendingHotfix is { } update) await PromptHotfixAsync(update); };
         Closed += (_, _) => _hotfixReminder.Stop();
+        return hotfix;
     }
 
     private void ResetUpdateSelection()
