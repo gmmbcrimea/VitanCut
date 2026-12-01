@@ -7,6 +7,9 @@ on:
 
 permissions:
   contents: write
+concurrency:
+  group: vitancut-update-distribution
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -25,7 +28,12 @@ jobs:
           ./scripts/Validate-Release.ps1 -Version $version
 
       - name: Build release
-        run: dotnet publish native-winui/VitanCut.WinUI.csproj -c Release -r win-x64 --self-contained true -o release-app
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          @{ id="release/$version"; sequence=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds(); version=$version; channel='release'; line="release/$version" } |
+            ConvertTo-Json | Set-Content native-winui/update-build.json -Encoding utf8
+          dotnet publish native-winui/VitanCut.WinUI.csproj -c Release -r win-x64 --self-contained true -o release-app
 
       - name: Run core checks
         shell: pwsh
@@ -33,6 +41,7 @@ jobs:
           $env:VITANCUT_TEST_ROOT = Join-Path $env:RUNNER_TEMP 'vitancut-release-checks'
           dotnet run --project native-winui-tests/VitanCut.CoreChecks.csproj -c Release
           if ($LASTEXITCODE -ne 0) { throw "Core checks failed" }
+          ./scripts/Test-UpdateDistribution.ps1 -TestRoot $env:RUNNER_TEMP
 
       - name: Pack portable archive
         shell: pwsh
@@ -56,3 +65,29 @@ jobs:
           files: |
             release-artifacts/VitanCut-portable-win-x64-*.zip
             release-artifacts/VitanCut-portable-win-x64-*.zip.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stable-update-package
+          path: |
+            release-artifacts/*
+            native-winui/update-build.json
+  index:
+    if: vars.UPDATE_CHANNELS_ENABLED == 'true'
+    needs: release
+    runs-on: windows-latest
+    environment: update-distribution
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: stable-update-package
+          path: stable-update
+      - name: Register stable release in the new catalogue
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.UPDATE_DISTRIBUTION_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          $version = $env:RELEASE_TAG.TrimStart('v')
+          $archive = Get-ChildItem stable-update/release-artifacts/*.zip | Select-Object -First 1
+          ./scripts/Publish-UpdateChannel.ps1 -Archive $archive.FullName -BuildInfo stable-update/native-winui/update-build.json -Kind update -NumericVersion "$version.0" -NotesFile "release-notes/$env:RELEASE_TAG.md" -ReleaseTag $env:RELEASE_TAG -ExistingStableRelease

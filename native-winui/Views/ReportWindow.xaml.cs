@@ -54,7 +54,7 @@ public sealed partial class ReportWindow : Window
         };
         ResetLayoutButton.Click += ResetLayoutClick;
         ResetLayoutButton.Visibility = Visibility.Visible;
-        Title = isAdditional ? UiText.Get("Расчёт мебели - Дополнительный раскрой") : UiText.Get("Расчёт мебели - Раскрой ДСП");
+        Title = report.ProjectName + " - " + (isAdditional ? UiText.Get("Дополнительный раскрой") : UiText.Get("Раскрой ДСП"));
         TitleText.Text = isAdditional ? UiText.Get("Дополнительный раскрой") : UiText.Get("Раскрой ДСП");
         SubtitleText.Prefix = report.ProjectName + " · ";
         SubtitleText.Counterparty = report.Counterparty;
@@ -82,7 +82,7 @@ public sealed partial class ReportWindow : Window
         _detailingReport = report;
         SaveReportButton.Click += SaveReportClick;
         PrintReportButton.Click += PrintReportClick;
-        Title = UiText.Get("Расчёт мебели - Деталировка");
+        Title = report.ProjectName + " - " + UiText.Get("Деталировка");
         TitleText.Text = UiText.Get("Деталировка");
         SubtitleText.Prefix = report.ProjectName + " · ";
         SubtitleText.Counterparty = report.Counterparty;

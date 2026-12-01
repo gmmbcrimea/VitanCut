@@ -10,7 +10,7 @@ public sealed class MaterialSummaryWindow : Window
 {
     public MaterialSummaryWindow(MaterialSummaryReport report)
     {
-        Title = UiText.Get("Сводная таблица");
+        Title = report.ProjectName + " - " + UiText.Get("Сводная таблица");
         var root = new Grid { Padding = new Thickness(24), RowSpacing = 16 };
         root.RowDefinitions.Add(new() { Height = GridLength.Auto });
         root.RowDefinitions.Add(new() { Height = new GridLength(1, GridUnitType.Star) });

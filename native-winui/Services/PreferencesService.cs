@@ -8,6 +8,8 @@ public sealed class PreferencesService(AppState state)
     public AppPreferences Current => state.Database.Preferences;
 
     public event EventHandler? Changed;
+    public void SetUpdateChannel(string channel) => Commit(() => Current.UpdateChannel = UpdateChannels.Normalize(channel));
+    public void SetReceiveHotfixes(bool enabled) => Commit(() => Current.ReceiveHotfixes = enabled);
 
     public void SetLanguage(string language) => Commit(() => Current.Language = UiText.NormalizeLanguage(language));
     public void SetMaterialPickerOrder(string order) =>

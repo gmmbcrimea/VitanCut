@@ -1,0 +1,117 @@
+name: Prepare or publish channel distribution
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        type: choice
+        options: [preview, release]
+        required: true
+      kind:
+        type: choice
+        options: [update, hotfix]
+        required: true
+      version:
+        description: Display version, including any Preview suffix
+        required: true
+      numeric_version:
+        description: Numeric Windows version, X.Y.Z
+        required: true
+      line:
+        description: Compatibility line (must match the installed line for a hotfix)
+        required: true
+      notes:
+        description: Repository-relative release notes file
+        required: true
+      publish:
+        description: Publish to the new distribution feed after verification
+        type: boolean
+        default: false
+concurrency:
+  group: vitancut-update-distribution
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Prepare build identity
+        shell: pwsh
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          VERSION: ${{ inputs.version }}
+          NUMERIC: ${{ inputs.numeric_version }}
+          LINE: ${{ inputs.line }}
+          KIND: ${{ inputs.kind }}
+        run: |
+          if ($env:CHANNEL -eq 'release' -and $env:KIND -eq 'update') { throw 'Publish stable updates with the numeric release tag workflow so legacy clients receive them too' }
+          if ($env:NUMERIC -notmatch '^\d+\.\d+\.\d+$') { throw 'Numeric version must be X.Y.Z' }
+          if (-not $env:LINE -or -not $env:VERSION) { throw 'Build identity is incomplete' }
+          $identity = @{ id="$env:CHANNEL/$env:GITHUB_RUN_ID/$env:GITHUB_RUN_ATTEMPT"; sequence=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds(); version=$env:VERSION; channel=$env:CHANNEL; line=$env:LINE }
+          $identity | ConvertTo-Json | Set-Content native-winui/update-build.json -Encoding utf8
+      - name: Run checks
+        shell: pwsh
+        run: |
+          $env:VITANCUT_TEST_ROOT = Join-Path $env:RUNNER_TEMP 'channel-checks'
+          dotnet run --project native-winui-tests/VitanCut.CoreChecks.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'Checks failed' }
+          ./scripts/Test-UpdateDistribution.ps1 -TestRoot $env:RUNNER_TEMP
+      - name: Build and pack
+        shell: pwsh
+        env:
+          VERSION: ${{ inputs.version }}
+          NUMERIC: ${{ inputs.numeric_version }}
+        run: |
+          dotnet publish native-winui/VitanCut.WinUI.csproj -c Release -r win-x64 --self-contained true "-p:Version=$env:NUMERIC" "-p:AssemblyVersion=$env:NUMERIC.0" "-p:FileVersion=$env:NUMERIC.0" "-p:InformationalVersion=$env:VERSION" -o channel-app
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+          ./scripts/Stage-Portable.ps1 -BuildDirectory channel-app -OutputDirectory channel-artifacts -Version $env:NUMERIC
+          Copy-Item native-winui/update-build.json channel-artifacts/update-build.json
+      - name: Prepare distribution metadata
+        shell: pwsh
+        env:
+          KIND: ${{ inputs.kind }}
+          NUMERIC: ${{ inputs.numeric_version }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          $root = (Get-Location).Path + [IO.Path]::DirectorySeparatorChar
+          $notes = [IO.Path]::GetFullPath((Join-Path $root $env:NOTES))
+          if (-not $notes.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { throw 'Release notes must be inside the repository' }
+          $id = "build-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          $archive = Get-ChildItem channel-artifacts/*.zip | Select-Object -First 1
+          $url = "https://github.com/gmmbcrimea/VitanCut-updates/releases/download/$id/$($archive.Name)"
+          $previous = @{}
+          if ($env:KIND -eq 'hotfix') {
+            Invoke-WebRequest 'https://raw.githubusercontent.com/gmmbcrimea/VitanCut-updates/main/channels/index.json' -OutFile previous-index.json
+            $previous.PreviousIndex = 'previous-index.json'
+          }
+          ./scripts/New-UpdateIndex.ps1 -Archive $archive.FullName -BuildInfo native-winui/update-build.json -Kind $env:KIND -NumericVersion "$env:NUMERIC.0" -DownloadUrl $url -ReleaseUrl "https://github.com/gmmbcrimea/VitanCut-updates/releases/tag/$id" -NotesFile $notes -Output channel-artifacts/index-entry.json @previous
+          Copy-Item -LiteralPath $notes channel-artifacts/notes.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: channel-${{ inputs.channel }}-${{ github.run_id }}
+          path: channel-artifacts/*
+          retention-days: 14
+  publish:
+    if: inputs.publish
+    needs: package
+    runs-on: windows-latest
+    environment: update-distribution
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: channel-${{ inputs.channel }}-${{ github.run_id }}
+          path: channel-artifacts
+      - name: Publish verified package and catalogue
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.UPDATE_DISTRIBUTION_TOKEN }}
+          NUMERIC: ${{ inputs.numeric_version }}
+          KIND: ${{ inputs.kind }}
+        run: |
+          $archive = Get-ChildItem channel-artifacts/*.zip | Select-Object -First 1
+          ./scripts/Publish-UpdateChannel.ps1 -Archive $archive.FullName -BuildInfo channel-artifacts/update-build.json -Kind $env:KIND -NumericVersion "$env:NUMERIC.0" -NotesFile channel-artifacts/notes.md -ReleaseTag "build-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"

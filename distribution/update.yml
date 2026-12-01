@@ -1,0 +1,76 @@
+name: Publish VitanCut updates
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [stable, preview, hotfix]
+        default: stable
+        required: true
+      source_ref:
+        description: VitanCut source commit or branch
+        default: main
+      channel:
+        type: choice
+        options: [preview, release]
+        default: preview
+      numeric_version:
+        description: Windows version X.Y.Z (Preview and hotfix only)
+      display_version:
+        description: Version including suffix (Preview and hotfix only)
+      line:
+        description: Installed compatibility line (required for hotfix)
+  schedule:
+    - cron: '17,47 * * * *'
+permissions:
+  contents: write
+concurrency:
+  group: vitancut-update-distribution
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: gmmbcrimea/VitanCut
+          ref: ${{ inputs.source_ref || 'main' }}
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Prepare or synchronize update
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPERATION: ${{ inputs.operation || 'stable' }}
+          CHANNEL: ${{ inputs.channel || 'preview' }}
+          NUMERIC: ${{ inputs.numeric_version }}
+          DISPLAY: ${{ inputs.display_version }}
+          LINE: ${{ inputs.line }}
+        working-directory: source
+        run: |
+          if ($env:OPERATION -eq 'stable') {
+            ./scripts/Sync-StableUpdate.ps1 -WorkingDirectory "$env:RUNNER_TEMP/stable-update"
+            exit 0
+          }
+          if ($env:NUMERIC -notmatch '^\d+\.\d+\.\d+$' -or -not $env:DISPLAY) { throw 'Numeric and display versions are required' }
+          if ($env:DISPLAY -notmatch '^\d+\.\d+\.\d+[-+a-zA-Z0-9.]*$') { throw 'Invalid display version' }
+          if ($env:OPERATION -eq 'preview' -and $env:CHANNEL -ne 'preview') { throw 'Ordinary stable releases must use numeric tags in the source repository' }
+          if ($env:OPERATION -eq 'hotfix' -and -not $env:LINE) { throw 'A hotfix must specify its installed compatibility line' }
+          $line = if ($env:LINE) { $env:LINE } else { "preview/$env:DISPLAY" }
+          @{ id="$env:CHANNEL/$env:GITHUB_RUN_ID/$env:GITHUB_RUN_ATTEMPT"; sequence=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds(); version=$env:DISPLAY; channel=$env:CHANNEL; line=$line } |
+            ConvertTo-Json | Set-Content native-winui/update-build.json -Encoding utf8
+          $env:VITANCUT_TEST_ROOT = "$env:RUNNER_TEMP/channel-checks"
+          dotnet run --project native-winui-tests/VitanCut.CoreChecks.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'Core checks failed' }
+          ./scripts/Test-UpdateDistribution.ps1 -TestRoot $env:RUNNER_TEMP
+          dotnet publish native-winui/VitanCut.WinUI.csproj -c Release -r win-x64 --self-contained true "-p:Version=$env:NUMERIC" "-p:AssemblyVersion=$env:NUMERIC.0" "-p:FileVersion=$env:NUMERIC.0" "-p:InformationalVersion=$env:DISPLAY" -o channel-app
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+          ./scripts/Stage-Portable.ps1 -BuildDirectory channel-app -OutputDirectory channel-artifacts -Version $env:NUMERIC
+          $kind = if ($env:OPERATION -eq 'hotfix') { 'hotfix' } else { 'update' }
+          $notes = "release-notes/$env:DISPLAY.md"
+          $archive = Get-ChildItem channel-artifacts/*.zip | Select-Object -First 1
+          ./scripts/Publish-UpdateChannel.ps1 -Archive $archive.FullName -BuildInfo native-winui/update-build.json -Kind $kind -NumericVersion "$env:NUMERIC.0" -NotesFile $notes -ReleaseTag "build-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"

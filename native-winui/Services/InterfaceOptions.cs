@@ -29,6 +29,8 @@ internal static class InterfaceOptions
 
     internal static void CopyLocal(AppPreferences source, AppPreferences target)
     {
+        target.UpdateChannel = UpdateChannels.Normalize(source.UpdateChannel);
+        target.ReceiveHotfixes = source.ReceiveHotfixes;
         target.InterfaceScale = Scale(source.InterfaceScale);
         target.MoreTransparency = source.MoreTransparency;
         target.AnimationSpeed = Speed(source.AnimationSpeed);

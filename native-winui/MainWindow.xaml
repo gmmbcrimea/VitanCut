@@ -43,6 +43,7 @@
       <Grid Padding="8,12" RowSpacing="24">
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
           <RowDefinition Height="*" />
           <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
@@ -54,8 +55,13 @@
           <Button x:Name="CatalogTabButton" Content="Каталог" Tag="catalog" Click="TopTabClick" Style="{StaticResource TopNavButtonStyle}"  l10n:UiLocalization.Properties="Content"/>
         </StackPanel>
 
+        <Border x:Name="WindowCardsSurface" Grid.Row="2" CornerRadius="6">
+        <ScrollViewer HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+          <StackPanel x:Name="WindowCardsPanel" Spacing="8" />
+        </ScrollViewer>
+        </Border>
         <Button x:Name="SettingsTabButton"
-                Grid.Row="2"
+                Grid.Row="3"
                 Tag="settings"
                 Click="TopTabClick"
                 Style="{StaticResource SettingsTopNavButtonStyle}"

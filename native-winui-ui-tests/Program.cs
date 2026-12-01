@@ -10,19 +10,27 @@ class Program
     static void Main()
     {
         WinRT.ComWrappersSupport.InitializeComWrappers();
-        Application.Start(_ => new Smoke());
+        Application.Start(parameters =>
+        {
+            System.Threading.SynchronizationContext.SetSynchronizationContext(
+                new Microsoft.UI.Dispatching.DispatcherQueueSynchronizationContext(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread()));
+            _ = new Smoke();
+        });
     }
 }
 
 class Smoke : Application
 {
-    protected override void OnLaunched(LaunchActivatedEventArgs args)
+    protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         var window = new Window();
         var row = new Border();
         window.Content = row;
         try
         {
+            window.Activate();
+            await System.Threading.Tasks.Task.Delay(150);
+            await WindowShelfChecks.RunAsync(window);
             ElementCompositionPreview.SetIsTranslationEnabled(row, true);
             var visual = ElementCompositionPreview.GetElementVisual(row);
             using (var surface = visual.Compositor.CreateVisualSurface())

@@ -42,6 +42,7 @@ public sealed partial class MainWindow : Window
     private readonly MaterialCommandsController _materialCommands;
     private readonly NestedScrollController _nestedScrolling;
     private readonly OwnedWindowActivator _childWindows;
+    private readonly WindowShelfController _windowShelf;
     private readonly ReportWindowCoordinator _reports;
     private bool _loadingProjects;
     private bool _loadingMaterials = true;
@@ -126,7 +127,9 @@ public sealed partial class MainWindow : Window
             AppearancePanel, CuttingPanel, DetailingPanel, DatabasePanel,
             ProjectsPage, CustomersPage, MaterialsPage, CatalogPage, SettingsPage);
         _dialogs = new DialogService(() => Root.XamlRoot, App.Catalog, () => WindowNative.GetWindowHandle(this));
-        _childWindows = new OwnedWindowActivator(this);
+        _windowShelf = new WindowShelfController(this, WindowCardsPanel, WindowCardsSurface);
+        Closed += (_, _) => _windowShelf.Dispose();
+        _childWindows = new OwnedWindowActivator(this, _windowShelf.Track);
         _productWindows = new ProductWindowCoordinator(_childWindows, App.Projects, App.Catalog);
         _reports = new ReportWindowCoordinator(_childWindows, App.State, App.Projects);
         _databaseTransfer = new DatabaseTransferController(this, App.State);
@@ -255,6 +258,7 @@ public sealed partial class MainWindow : Window
 
         var panel = new StackPanel { Spacing = 12 };
         panel.Children.Add(header);
+        ConfigureUpdateChannels(panel);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         actions.Children.Add(_checkUpdatesButton);
         actions.Children.Add(_installUpdateButton);
@@ -467,18 +471,33 @@ public sealed partial class MainWindow : Window
 
     private async Task CheckForUpdatesAsync()
     {
-        if (_shutdownRequested || _shutdownInProgress || _updatePreview is not null || _updateCheckInProgress) return;
+        if (_shutdownRequested || _shutdownInProgress || _updateInstallInProgress || _updatePreview is not null || _updateCheckInProgress) return;
         _updateCheckInProgress = true;
+        _updateRefreshRequested = false;
         try
         {
-            var update = await App.Updates.CheckAsync();
+            var channel = App.Preferences.Current.UpdateChannel;
+            var hotfixes = App.Preferences.Current.ReceiveHotfixes;
+            var update = await App.Updates.CheckAsync(channel, hotfixes);
             if (_shutdownRequested || _shutdownInProgress) return;
+            if (channel != App.Preferences.Current.UpdateChannel || hotfixes != App.Preferences.Current.ReceiveHotfixes)
+            {
+                App.Updates.ClearLastCheck();
+                _updateRefreshRequested = true;
+                return;
+            }
             RefreshUpdateSurface(update);
+            if (!update.IsHotfix) { _pendingHotfix = null; _hotfixReminder?.Stop(); }
             if (update.Availability != UpdateAvailability.Available) return;
+            if (update.IsHotfix) { await HandleHotfixAsync(update); return; }
 
             NotificationCenter.Publish(UiText.Get("Доступно обновление"),update.Message);
         }
-        finally { _updateCheckInProgress = false; }
+        finally
+        {
+            _updateCheckInProgress = false;
+            if (_updateRefreshRequested) QueueBackgroundOperation(CheckForUpdatesAsync, "Не удалось проверить обновления");
+        }
     }
 
     private async void CheckUpdatesClick(object sender, RoutedEventArgs e)
@@ -539,6 +558,20 @@ public sealed partial class MainWindow : Window
 
     private async void InstallUpdateClick(object sender, RoutedEventArgs e)
     {
+        await InstallUpdateAsync();
+    }
+
+    private async Task InstallUpdateAsync()
+    {
+        if (_updateInstallInProgress) return;
+        _updateInstallInProgress = true;
+        try
+        {
+        if (_childWindows.HasOpenEditors)
+        {
+            await _dialogs.ShowMessageAsync(UiText.Get("Установка обновления"), UiText.Get("Сохраните изменения и закройте открытые карточки перед установкой обновления."));
+            return;
+        }
         if (_updatePreview is not null) return;
         var update = App.Updates.LastCheck;
         if (update is null || !update.CanInstall) return;
@@ -579,6 +612,12 @@ public sealed partial class MainWindow : Window
         }
         if (_updateProgress is not null) _updateProgress.Visibility = Visibility.Collapsed;
         NotificationCenter.Publish(UiText.Get("Не удалось установить обновление"),UiText.Get("Проверьте подключение к сети и права на изменение папки приложения."));
+        }
+        finally
+        {
+            _updateInstallInProgress = false;
+            if (_updateRefreshRequested) ResetUpdateSelection();
+        }
     }
 
     private void ConfigureTitleBar()

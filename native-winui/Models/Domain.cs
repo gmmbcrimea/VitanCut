@@ -79,6 +79,8 @@ public sealed class CutLayoutOverride
 }
 public sealed class AppPreferences
 {
+    public string UpdateChannel { get; set; } = "release";
+    public bool ReceiveHotfixes { get; set; } = true;
     public string Language { get; set; } = "ru";
     public string MaterialPickerOrder { get; set; } = "alphabetical";
     public string Theme { get; set; } = "auto";

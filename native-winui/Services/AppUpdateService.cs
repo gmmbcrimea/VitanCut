@@ -25,6 +25,8 @@ public sealed record AppUpdateInfo(
     string? ReleaseUrl = null,
     string? ReleaseNotes = null)
 {
+    public UpdatePackage? Package { get; init; }
+    public bool IsHotfix => Package?.Kind == "hotfix";
     public bool CanInstall => Availability == UpdateAvailability.Available && !string.IsNullOrWhiteSpace(DownloadUrl);
 }
 
@@ -34,7 +36,7 @@ public sealed record UpdateDownloadProgress(long DownloadedBytes, long? TotalByt
 }
 
 /// <summary>Checks the public GitHub Release feed and replaces a portable installation after exit.</summary>
-public sealed class AppUpdateService
+public sealed partial class AppUpdateService
 {
     // Keep the feed location in one place so a future repository move does not affect the UI.
     public const string RepositoryOwner = "gmmbcrimea";
@@ -42,6 +44,7 @@ public sealed class AppUpdateService
     public static string ReleasesPageUrl => $"https://github.com/{RepositoryOwner}/{RepositoryName}/releases";
 
     private static readonly HttpClient Client = CreateClient();
+    private readonly HttpClient _client;
     private readonly string _applicationDirectory;
     private readonly Version _currentVersion;
     private readonly bool _enabled;
@@ -49,6 +52,8 @@ public sealed class AppUpdateService
     private readonly string? _temporaryRoot;
 
     public AppUpdateInfo? LastCheck { get; private set; }
+    public void ClearLastCheck() => LastCheck = null;
+    public void UsePreparedUpdate(AppUpdateInfo update) => LastCheck = update;
     public bool CanRollback => File.Exists(Path.Combine(GetConfiguredRollbackDirectory(_applicationDirectory), "VitanCut.WinUI.exe"));
 
     public AppUpdateService()
@@ -64,23 +69,42 @@ public sealed class AppUpdateService
     }
 
     internal AppUpdateService(string applicationDirectory, Version currentVersion, bool enabled = true,
-        string? rollbackRoot = null, string? temporaryRoot = null)
+        string? rollbackRoot = null, string? temporaryRoot = null, HttpClient? httpClient = null)
     {
         _applicationDirectory = Path.GetFullPath(applicationDirectory);
         _currentVersion = currentVersion;
         _enabled = enabled;
         _rollbackRoot = rollbackRoot;
         _temporaryRoot = temporaryRoot;
+        _client = httpClient ?? Client;
     }
 
-    public async Task<AppUpdateInfo> CheckAsync(CancellationToken cancellationToken = default)
+    public Task<AppUpdateInfo> CheckAsync(CancellationToken cancellationToken = default) => CheckAsync("release", true, cancellationToken);
+
+    public async Task<AppUpdateInfo> CheckAsync(string channel, bool receiveHotfixes, CancellationToken cancellationToken = default)
     {
         if (!_enabled)
             return Remember(new AppUpdateInfo(UpdateAvailability.Unavailable, _currentVersion, null,
                 "Проверка обновлений отключена в изолированном режиме разработки."));
         try
         {
-            using var response = await Client.GetAsync(
+            using (var catalogue = await _client.GetAsync(UpdateChannels.IndexUrl, cancellationToken))
+            {
+                if (catalogue.IsSuccessStatusCode)
+                {
+                    var index = await JsonSerializer.DeserializeAsync<UpdateIndex>(await catalogue.Content.ReadAsStreamAsync(cancellationToken),
+                        new JsonSerializerOptions(JsonSerializerDefaults.Web), cancellationToken)
+                        ?? throw new JsonException("Empty update catalogue");
+                    var package = UpdateChannels.Select(index, UpdateChannels.Installed(_applicationDirectory, _currentVersion),
+                        _currentVersion, channel, receiveHotfixes);
+                    if (package is not null)
+                        return Remember(new AppUpdateInfo(UpdateAvailability.Available, _currentVersion, Version.Parse(package.NumericVersion),
+                            "Доступна версия " + package.Version, package.DownloadUrl, package.ReleaseUrl, string.Join("\n", package.Fixes)) { Package = package });
+                    return Remember(new AppUpdateInfo(UpdateAvailability.UpToDate, _currentVersion, _currentVersion, "Установлена актуальная версия."));
+                }
+                if (catalogue.StatusCode != System.Net.HttpStatusCode.NotFound) catalogue.EnsureSuccessStatusCode();
+            }
+            using var response = await _client.GetAsync(
                 $"https://api.github.com/repos/{RepositoryOwner}/{RepositoryName}/releases?per_page=100",
                 cancellationToken);
             if (!response.IsSuccessStatusCode)
@@ -94,7 +118,9 @@ public sealed class AppUpdateService
             var releases = await JsonSerializer.DeserializeAsync<GitHubRelease[]>(stream, new JsonSerializerOptions(JsonSerializerDefaults.Web), cancellationToken);
             var releaseCandidate = releases?
                 .Select(release => new { Release = release, IsVersion = TryParseVersion(release.TagName, out var version), Version = version })
-                .Where(candidate => candidate.IsVersion && candidate.Release.Assets?.Any(IsPortableAsset) == true)
+                .Where(candidate => candidate.IsVersion && !candidate.Release.Draft && !candidate.Release.Prerelease &&
+                    candidate.Release.TagName is { } tag && System.Text.RegularExpressions.Regex.IsMatch(tag, @"^v?\d+\.\d+\.\d+$") &&
+                    candidate.Release.Assets?.Any(IsPortableAsset) == true)
                 .OrderByDescending(candidate => candidate.Version)
                 .FirstOrDefault();
             if (releaseCandidate is null)
@@ -149,6 +175,14 @@ public sealed class AppUpdateService
         {
             return Remember(new AppUpdateInfo(UpdateAvailability.Unavailable, _currentVersion, null,
                 "GitHub вернул некорректные данные о релизе."));
+        }
+        catch (InvalidDataException)
+        {
+            return Remember(new AppUpdateInfo(UpdateAvailability.Unavailable, _currentVersion, null, "Некорректный каталог обновлений."));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return Remember(new AppUpdateInfo(UpdateAvailability.Unavailable, _currentVersion, null, "Не удалось прочитать данные установленной версии."));
         }
     }
 
@@ -211,10 +245,18 @@ public sealed class AppUpdateService
         var archivePath = Path.Combine(workDirectory, "release.zip");
         var extractDirectory = Path.Combine(workDirectory, "files");
         Directory.CreateDirectory(extractDirectory);
+        var helperStarted = false;
 
         try
         {
-            using var response = await Client.GetAsync(update.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            if (update.Package is not null)
+            {
+                if (!await PrepareAsync(update, cancellationToken)) return false;
+                File.Copy(CachedArchive(update.Package), archivePath);
+            }
+            else
+            {
+            using var response = await _client.GetAsync(update.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             response.EnsureSuccessStatusCode();
             var totalBytes = response.Content.Headers.ContentLength;
             await using (var input = await response.Content.ReadAsStreamAsync(cancellationToken))
@@ -231,12 +273,20 @@ public sealed class AppUpdateService
                     progress?.Report(new UpdateDownloadProgress(downloadedBytes, totalBytes));
                 }
             }
-
+            }
             ExtractArchiveSafely(archivePath, extractDirectory);
             var executable = Directory.EnumerateFiles(extractDirectory, "VitanCut.WinUI.exe", SearchOption.AllDirectories).FirstOrDefault();
             if (executable is null) return false;
 
             var sourceDirectory = Path.GetDirectoryName(executable)!;
+            if (update.Package is { } package)
+            {
+                var identity = UpdateChannels.Installed(sourceDirectory, Version.Parse(package.NumericVersion));
+                if (identity.Id != package.Id || identity.Sequence != package.Sequence || identity.Version != package.Version ||
+                    identity.Channel != package.Channel || identity.Line != package.Line ||
+                    AssemblyName.GetAssemblyName(Path.Combine(sourceDirectory, "VitanCut.WinUI.dll")).Version != Version.Parse(package.NumericVersion))
+                    throw new InvalidDataException("Update package identity does not match the catalogue");
+            }
             var launchedExe = Path.Combine(_applicationDirectory, Path.GetFileName(executable));
             var backupDirectory = GetConfiguredRollbackDirectory(_applicationDirectory);
             var script = BuildUpdateScript(sourceDirectory, _applicationDirectory, launchedExe, workDirectory, Environment.ProcessId, backupDirectory);
@@ -244,13 +294,16 @@ public sealed class AppUpdateService
             File.WriteAllText(scriptPath, script, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
             if (!await StartHelperAsync(scriptPath, workDirectory, cancellationToken))
                 throw new IOException("Не удалось запустить установщик обновления.");
+            helperStarted = true;
             return true;
         }
-        catch (Exception error) when (error is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { return false; }
+        catch (Exception error) when (error is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException or
+            JsonException or BadImageFormatException or System.ComponentModel.Win32Exception)
         {
-            TryDelete(workDirectory);
             return false;
         }
+        finally { if (!helperStarted) TryDelete(workDirectory); }
     }
 
     public async Task<bool> RollbackAsync()
@@ -445,6 +498,8 @@ public sealed class AppUpdateService
 
     private sealed class GitHubRelease
     {
+        public bool Draft { get; init; }
+        public bool Prerelease { get; init; }
         [JsonPropertyName("tag_name")]
         public string? TagName { get; init; }
 
