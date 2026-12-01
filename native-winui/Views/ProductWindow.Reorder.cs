@@ -20,6 +20,7 @@ public sealed partial class ProductWindow
     private Windows.Foundation.Point _sortPoint, _sortGrab;
     private double _sortScroll;
     private int _sortVersion;
+    private UIElement? _sortHandle;
     private readonly Dictionary<DetailRow, Rect> _sortBounds = [];
     private readonly Dictionary<UIElement, float> _sortTranslations = [];
     private bool _restoringSortViewport;
@@ -76,6 +77,7 @@ public sealed partial class ProductWindow
             if (!e.GetCurrentPoint(handle).Properties.IsLeftButtonPressed || _sortSource is not null ||
                 _saving || _editorClosed || _materialPickerOpen || border.Tag is not DetailRow row) return;
             if (!handle.CapturePointer(e.Pointer)) return;
+            _sortHandle = handle;
             e.Handled = true;
             _detailViewRequests.Begin();
             _sortSource = _sortTarget = row;
@@ -89,6 +91,7 @@ public sealed partial class ProductWindow
             foreach (var item in _detailRows)
                 if (item.Container is { IsLoaded: true } view)
                     _sortBounds[item] = view.TransformToVisual(Root).TransformBounds(new Rect(0, 0, view.ActualWidth, view.ActualHeight));
+            _sortBounds[row] = border.TransformToVisual(Root).TransformBounds(new Rect(0, 0, border.ActualWidth, border.ActualHeight));
             ++_sortVersion;
             try
             {
@@ -121,25 +124,26 @@ public sealed partial class ProductWindow
         };
         handle.PointerMoved += (_, e) =>
         {
-            if (_sortSource is null || _sortSettling) return;
+            if (_sortSource is null || _sortSettling || !ReferenceEquals(_sortHandle, handle)) return;
             _sortPoint = e.GetCurrentPoint(Root).Position;
             UpdatePointerSort();
             e.Handled = true;
         };
         handle.PointerReleased += async (_, e) =>
         {
-            if (_sortSource is null || _sortSettling) return;
+            if (_sortSource is null || _sortSettling || !ReferenceEquals(_sortHandle, handle)) return;
             e.Handled = true;
             await CompletePointerSort();
             handle.ReleasePointerCaptures();
         };
-        handle.PointerCaptureLost += (_, _) => { if (!_sortSettling) EndPointerSort(); };
-        handle.PointerCanceled += (_, _) => EndPointerSort();
+        handle.PointerCaptureLost += (_, _) => { if (!_sortSettling && ReferenceEquals(_sortHandle, handle)) EndPointerSort(); };
+        handle.PointerCanceled += (_, _) => { if (ReferenceEquals(_sortHandle, handle)) EndPointerSort(); };
     }
 
     private void UpdatePointerSort()
     {
         if (_sortSource is not { } source || _sortImage is null || _sortSlot is null) return;
+        if (!_sortBounds.TryGetValue(source, out var sourceBounds)) { EndPointerSort(); return; }
         var target = _sortBounds.Where(p => string.Equals(p.Key.Detail.Type.Trim(), source.Detail.Type.Trim(), StringComparison.OrdinalIgnoreCase))
             .OrderBy(p => Math.Abs(_sortPoint.Y - p.Value.Top - p.Value.Height / 2)).FirstOrDefault();
         if (target.Key is null) return;
@@ -157,11 +161,11 @@ public sealed partial class ProductWindow
                 to < from && index >= to && index < from ? height : 0;
             MoveDetailVisual(element, row == source ? 0 : (float)shift);
         }
-        var left = _sortBounds[source].Left;
+        var left = sourceBounds.Left;
         Canvas.SetLeft(_sortImage, left);
         Canvas.SetTop(_sortImage, _sortPoint.Y - _sortGrab.Y);
         Canvas.SetLeft(_sortSlot, left);
-        var slotY = from == to ? _sortBounds[source].Top :
+        var slotY = from == to ? sourceBounds.Top :
             target.Value.Top + (_sortAfter ? target.Value.Height + 4 : 0) - (from < to ? height : 0);
         Canvas.SetTop(_sortSlot, slotY);
     }
@@ -211,6 +215,7 @@ public sealed partial class ProductWindow
 
     private void EndPointerSort()
     {
+        _sortHandle = null;
         CompositionTarget.Rendering -= KeepSortViewport;
         _sortVersion++;
         foreach (var row in _detailRows) if (row.Container is { } view) ResetDetailDragAnimation(view);

@@ -56,9 +56,10 @@ public sealed partial class ProductWindow
 
     private void BindFormulaBox(TextBox target, DetailRow row, bool width)
     {
+        if (target.Tag is DetailRow previous) previous.FormulaBoxes.Remove(target);
         var field = new FormulaField(row.Detail, width, new FormulaPresentation(_sourceProduct));
         _formulaFields[target] = field;
-        row.FormulaBoxes.Add(target);
+        if (!row.FormulaBoxes.Contains(target)) row.FormulaBoxes.Add(target);
         target.Tag = row;
         var display = field.Presentation.Display(field.Expression);
         field.InputText = display;

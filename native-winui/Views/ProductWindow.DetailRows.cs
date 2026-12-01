@@ -124,18 +124,20 @@ public sealed partial class ProductWindow
         foreach (var field in row.FormulaBoxes) HideFormulaSuggestions(field);
     }
 
-    private void ReleaseDetailRowView(DetailRow row)
+    private void ReleaseDetailRowView(DetailRow row, Border owner, TextBox[] ownedFields)
     {
+        var ownsRow = ReferenceEquals(row.Container, owner);
         if (ReferenceEquals(row.Detail, _materialTraceTarget)) TraceMaterial("target.view-released", row.Detail);
-        CloseDetailRowFlyouts(row);
-        foreach (var field in row.FormulaBoxes)
+        if (ownsRow) CloseDetailRowFlyouts(row);
+        RecycledFieldCleanup.Release(row.FormulaBoxes, ownedFields, field => ReferenceEquals(field.Tag, row), field =>
         {
+            HideFormulaSuggestions(field);
             if (_formulaSuggestionLists.TryGetValue(field, out var suggestions)) suggestions.ItemsSource = null;
             _formulaQueries.Remove(field);
             _formulaFields.Remove(field);
             field.Tag = null;
-        }
-        row.FormulaBoxes.Clear();
+        });
+        if (!ownsRow) return;
         row.Container = null;
         row.NameBox = null;
         row.MaterialButton = null;
@@ -529,7 +531,7 @@ public sealed partial class ProductWindow
             if (border.Tag is null) return;
             bindingVersion++;
             ResetDetailDragAnimation(border);
-            ReleaseDetailRowView(row);
+            ReleaseDetailRowView(row, border, [lengthBox, widthBox]);
             border.Tag = null;
             border.ContextFlyout = null;
             materialImage.Source = null;

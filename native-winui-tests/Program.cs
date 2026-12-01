@@ -12,6 +12,7 @@ Directory.CreateDirectory(output);
 var checks = 0;
 ProjectClipboardChecks.Run(Check, output);
 DetailReorderChecks.Run(Check);
+RecycledFieldCleanupChecks.Run(Check);
 Check(ImagePreviewSize.Pixels(56, 0, 1) == 56, "Thumbnail uses its actual display resolution instead of an intermediate 300px image");
 Check(ImagePreviewSize.Pixels(56, 0, 1.5) == 84 && ImagePreviewSize.Pixels(56, 0, 2) == 112, "Thumbnail resolution respects Windows display scaling");
 Check(ImagePreviewSize.Pixels(double.NaN, 40, 1.25) == 50, "Auto-sized previews use measured dimensions");
