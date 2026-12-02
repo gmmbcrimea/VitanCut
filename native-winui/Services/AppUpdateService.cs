@@ -251,28 +251,14 @@ public sealed partial class AppUpdateService
         {
             if (update.Package is not null)
             {
-                if (!await PrepareAsync(update, cancellationToken)) return false;
+                if (!await PrepareAsync(update, cancellationToken, progress)) return false;
                 File.Copy(CachedArchive(update.Package), archivePath);
             }
             else
             {
-            using var response = await _client.GetAsync(update.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            response.EnsureSuccessStatusCode();
-            var totalBytes = response.Content.Headers.ContentLength;
-            await using (var input = await response.Content.ReadAsStreamAsync(cancellationToken))
-            await using (var output = File.Create(archivePath))
-            {
-                var buffer = new byte[80 * 1024];
-                long downloadedBytes = 0;
-                int read;
-                progress?.Report(new UpdateDownloadProgress(0, totalBytes));
-                while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
-                {
-                    await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
-                    downloadedBytes += read;
-                    progress?.Report(new UpdateDownloadProgress(downloadedBytes, totalBytes));
-                }
-            }
+                using var response = await _client.GetAsync(update.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                response.EnsureSuccessStatusCode();
+                await DownloadArchiveAsync(response, archivePath, progress, cancellationToken);
             }
             ExtractArchiveSafely(archivePath, extractDirectory);
             var executable = Directory.EnumerateFiles(extractDirectory, "VitanCut.WinUI.exe", SearchOption.AllDirectories).FirstOrDefault();

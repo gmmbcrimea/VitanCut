@@ -70,10 +70,61 @@ internal static class UpdateChannelChecks
         var bytes = File.ReadAllBytes(zip);
         var badIdentity = package with { Sha256 = Convert.ToHexString(SHA256.HashData(bytes)) };
         handler.Respond = _ => new(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
-        check(!await service.InstallAsync(info with { Package = badIdentity }) && !File.Exists(Path.Combine(root, "VitanCut.WinUI.exe")),
+        var installProgress = new DownloadProgressRecorder();
+        check(!await service.InstallAsync(info with { Package = badIdentity }, installProgress) && !File.Exists(Path.Combine(root, "VitanCut.WinUI.exe")),
             "An archive without matching build identity is rejected before a helper can replace application files");
+        check(installProgress.Items.Any(item => item.DownloadedBytes == 0) && installProgress.Items.Last().Percent == 100,
+            "Installing a catalogue package forwards download progress to the UI before identity validation");
         check(!Directory.EnumerateDirectories(Path.Combine(root, "cache"), "VitanCut-update-*").Any(),
             "Rejected installation cleans up its extracted working directory");
+
+        var payload = new byte[512 * 1024];
+        new Random(17).NextBytes(payload);
+        var previewPackage = package with { Id = "preview-progress", Channel = "preview", Kind = "update",
+            Sha256 = Convert.ToHexString(SHA256.HashData(payload)) };
+        var previewInfo = info with { Package = previewPackage };
+        handler.Respond = _ => new(HttpStatusCode.OK) { Content = new StreamContent(new ChunkedDownloadStream(payload, true)) };
+        var progress = new DownloadProgressRecorder();
+        check(await service.PrepareAsync(previewInfo, progress: progress) &&
+            progress.Items.Any(item => item.Percent is > 0 and < 100) && progress.Items.Last().Percent == 100 &&
+            progress.Items.Zip(progress.Items.Skip(1)).All(pair => pair.First.DownloadedBytes <= pair.Second.DownloadedBytes),
+            "Preview download reports intermediate, monotonic byte counts and reaches one hundred percent");
+        before = handler.Requests;
+        var cachedProgress = new DownloadProgressRecorder();
+        check(await service.PrepareAsync(previewInfo, progress: cachedProgress) && handler.Requests == before && cachedProgress.Items.Last().Percent == 100,
+            "A verified cached package reports completed progress without downloading again");
+        File.Delete(Path.Combine(root, "cache", previewPackage.Sha256.ToLowerInvariant() + ".zip"));
+        handler.Respond = _ => new(HttpStatusCode.OK) { Content = new StreamContent(new ChunkedDownloadStream(payload, false)) };
+        var unknownProgress = new DownloadProgressRecorder();
+        check(await service.PrepareAsync(previewInfo, progress: unknownProgress) &&
+            unknownProgress.Items.Any(item => item.DownloadedBytes > 0 && item.TotalBytes is null) && unknownProgress.Items.Last().Percent == 100,
+            "A download without Content-Length stays indeterminate until completion");
+        File.Delete(Path.Combine(root, "cache", previewPackage.Sha256.ToLowerInvariant() + ".zip"));
+        using (var cancellation = new CancellationTokenSource())
+        {
+            var cancelled = false;
+            var cancellingProgress = new DownloadProgressRecorder(item => { if (item.DownloadedBytes > 0) cancellation.Cancel(); });
+            try { await service.PrepareAsync(previewInfo, cancellation.Token, cancellingProgress); }
+            catch (OperationCanceledException) { cancelled = true; }
+            check(cancelled && !File.Exists(Path.Combine(root, "cache", previewPackage.Sha256.ToLowerInvariant() + ".zip.partial")),
+                "Cancelling a streaming download preserves cancellation and removes the partial archive");
+        }
+    }
+
+    private sealed class DownloadProgressRecorder(Action<UpdateDownloadProgress>? report = null) : IProgress<UpdateDownloadProgress>
+    {
+        internal List<UpdateDownloadProgress> Items { get; } = [];
+        public void Report(UpdateDownloadProgress value) { Items.Add(value); report?.Invoke(value); }
+    }
+
+    private sealed class ChunkedDownloadStream(byte[] bytes, bool seekable) : MemoryStream(bytes)
+    {
+        public override bool CanSeek => seekable;
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(25, cancellationToken);
+            return await base.ReadAsync(buffer[..Math.Min(buffer.Length, 32 * 1024)], cancellationToken);
+        }
     }
 
     private static HttpResponseMessage Json(object value) => new(HttpStatusCode.OK)

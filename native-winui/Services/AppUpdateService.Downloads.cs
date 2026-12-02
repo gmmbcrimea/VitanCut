@@ -8,10 +8,12 @@ public sealed partial class AppUpdateService
     private string CachedArchive(UpdatePackage package) => Path.Combine(_temporaryRoot ??
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VitanCut", "updates"), package.Sha256.ToLowerInvariant() + ".zip");
 
-    public async Task<bool> PrepareAsync(AppUpdateInfo update, CancellationToken cancellationToken = default)
+    public async Task<bool> PrepareAsync(AppUpdateInfo update, CancellationToken cancellationToken = default,
+        IProgress<UpdateDownloadProgress>? progress = null)
     {
         if (!_enabled || update.Package is not { } package || !UpdateChannels.SafeUrl(package.DownloadUrl) ||
             package.Sha256 is not { Length: 64 } || !package.Sha256.All(Uri.IsHexDigit)) return false;
+        progress?.Report(new UpdateDownloadProgress(0, null));
         await _downloadLock.WaitAsync(cancellationToken);
         var path = CachedArchive(package);
         try
@@ -22,12 +24,16 @@ public sealed partial class AppUpdateService
                 await using var file = File.OpenRead(path);
                 return Convert.ToHexString(await SHA256.HashDataAsync(file, cancellationToken)).Equals(package.Sha256, StringComparison.OrdinalIgnoreCase);
             }
-            if (await Valid()) return true;
+            if (await Valid())
+            {
+                var length = new FileInfo(path).Length;
+                progress?.Report(new UpdateDownloadProgress(length, length));
+                return true;
+            }
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             using var response = await _client.GetAsync(package.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             response.EnsureSuccessStatusCode();
-            await using (var input = await response.Content.ReadAsStreamAsync(cancellationToken))
-            await using (var output = File.Create(path + ".partial")) await input.CopyToAsync(output, cancellationToken);
+            await DownloadArchiveAsync(response, path + ".partial", progress, cancellationToken);
             File.Move(path + ".partial", path, true);
             if (await Valid()) return true;
             File.Delete(path);
@@ -41,5 +47,27 @@ public sealed partial class AppUpdateService
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
             _downloadLock.Release();
         }
+    }
+
+    private static async Task DownloadArchiveAsync(HttpResponseMessage response, string path,
+        IProgress<UpdateDownloadProgress>? progress, CancellationToken cancellationToken)
+    {
+        var totalBytes = response.Content.Headers.ContentLength;
+        await using var input = await response.Content.ReadAsStreamAsync(cancellationToken);
+        await using var output = File.Create(path);
+        var buffer = new byte[80 * 1024];
+        long downloadedBytes = 0;
+        progress?.Report(new UpdateDownloadProgress(0, totalBytes));
+        var nextReport = Environment.TickCount64 + 100;
+        int read;
+        while ((read = await input.ReadAsync(buffer, cancellationToken)) > 0)
+        {
+            await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+            downloadedBytes += read;
+            if (Environment.TickCount64 < nextReport) continue;
+            progress?.Report(new UpdateDownloadProgress(downloadedBytes, totalBytes));
+            nextReport = Environment.TickCount64 + 100;
+        }
+        progress?.Report(new UpdateDownloadProgress(downloadedBytes, totalBytes ?? downloadedBytes));
     }
 }
