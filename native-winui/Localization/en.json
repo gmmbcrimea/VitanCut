@@ -1,4 +1,7 @@
 {
+  "Отмена действия": "Undo",
+  "Сначала сохраните или закройте открытые карточки.": "Save or close the open editors first.",
+  "Не удалось отменить действие": "Could not undo the action",
   "Авто": "Auto",
   "Получать хотфиксы": "Receive hotfixes",
   "Ветка обновлений": "Update channel",

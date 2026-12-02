@@ -125,6 +125,7 @@ public sealed partial class ProductWindow
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(list,UiText.Get("Ссылки на размеры"));
         flyout.Content = list;
+        Controls.RoundedScrollSurface.SetIsEnabled(list, true);
         _formulaSuggestionLists[target] = list;
         _formulaFlyouts[target] = flyout;
         target.PreviewKeyDown += (_, args) =>

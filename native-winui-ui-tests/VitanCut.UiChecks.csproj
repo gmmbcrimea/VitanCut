@@ -15,6 +15,7 @@
   <ItemGroup><Compile Include="../native-winui/Controllers/ChildWindowChrome.cs" Link="ChildWindowChrome.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../native-winui/Controllers/OwnedWindowActivator.cs" Link="OwnedWindowActivator.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../native-winui/Controls/InterfaceScalePreview.cs" Link="InterfaceScalePreview.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../native-winui/Controls/RoundedScrollSurface.cs" Link="RoundedScrollSurface.cs" /></ItemGroup>
   <ItemGroup>
     <Compile Include="../native-winui/Services/AccentPicker.cs" Link="AccentPicker.cs" />
     <Compile Include="../native-winui/Models/AccentPalette.cs" Link="AccentPalette.cs" />

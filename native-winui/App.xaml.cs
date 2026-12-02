@@ -120,6 +120,12 @@ public partial class App : Application
             _mainWindow = main;
             main.Activate();
             startup.Close();
+#if VITANCUT_SETTINGS_CHECKS
+            await main.CheckSettingsWindowAsync();
+#endif
+#if VITANCUT_UNDO_CHECKS
+            await main.CheckUndoAsync();
+#endif
         }
         catch (Exception error)
         {

@@ -47,7 +47,7 @@ public sealed partial class MainWindow
                 updating = true;
                 try
                 {
-                    var dialog = new ContentDialog { XamlRoot = Root.XamlRoot, RequestedTheme = Root.ActualTheme,
+                    var dialog = new ContentDialog { XamlRoot = hotfix.XamlRoot, RequestedTheme = hotfix.ActualTheme,
                         Title = UiText.Get("Отключить хотфиксы?"),
                         Content = UiText.Get("Вы больше не будете получать оперативные исправления багов и ошибок приложения. Отключить получение хотфиксов?"),
                         PrimaryButtonText = UiText.Get("Отключить"), CloseButtonText = UiText.Get("Отмена"), DefaultButton = ContentDialogButton.Close };
@@ -116,14 +116,15 @@ public sealed partial class MainWindow
 
     private async Task PromptHotfixAsync(AppUpdateInfo update)
     {
+        var dialogRoot = _settingsWindow is { IsActive: true } ? SettingsDialogRoot : Root.XamlRoot;
         if (_hotfixReminder is not null && DateTimeOffset.UtcNow >= _hotfixUntil) _hotfixReminder.Interval = TimeSpan.FromSeconds(15);
         if (_hotfixShowing || _updateInstallInProgress || _shutdownRequested || _shutdownInProgress || !App.Preferences.Current.ReceiveHotfixes ||
-            DateTimeOffset.UtcNow < _hotfixUntil || Root.XamlRoot is not { } root ||
+            DateTimeOffset.UtcNow < _hotfixUntil || dialogRoot is not { } root ||
             VisualTreeHelper.GetOpenPopupsForXamlRoot(root).Any()) return;
         _hotfixShowing = true;
         try
         {
-            var dialog = new ContentDialog { XamlRoot = root, RequestedTheme = Root.ActualTheme,
+            var dialog = new ContentDialog { XamlRoot = root, RequestedTheme = (root.Content as FrameworkElement)?.ActualTheme ?? ElementTheme.Default,
                 Title = UiText.Get("Выпущен хотфикс") + " " + update.Package!.Version,
                 Content = new ScrollViewer { MaxHeight = 360, Content = new TextBlock { TextWrapping = TextWrapping.Wrap,
                     Text = string.Join("\n", update.Package.Fixes.Select(note => "- " + note)) + "\n\n" + UiText.Get("Перед установкой сохраните изменения в открытых окнах.") } },

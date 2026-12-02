@@ -10,6 +10,7 @@ if (string.IsNullOrWhiteSpace(testRoot))
 var output = Path.Combine(Path.GetFullPath(testRoot), "VitanCut-checks-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(output);
 var checks = 0;
+UndoHistoryChecks.Run(Check, output);
 UpdateChannelChecks.Run(Check);
 await UpdateChannelChecks.RunAsync(Check, output);
 ProjectClipboardChecks.Run(Check, output);

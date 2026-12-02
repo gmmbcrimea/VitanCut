@@ -217,6 +217,7 @@ public sealed partial class ProductWindow
         SummaryAreaText.Text = UiText.Format($"{Calculator.Number(area)} м²");
         SummaryCostText.Text = Calculator.Money(cost);
         RefreshFormulaLabels();
+        CaptureProductUndo();
     }
 
     private DetailCalc UpdateDetailRowCalculation(DetailRow row)

@@ -209,6 +209,7 @@ public sealed partial class ProductWindow
             _clipboardSelection.Add(source);
             _selectedDetailRow = _clipboardAnchor = source;
             UpdateDetailSelectionVisuals();
+            CaptureProductUndo(force: true);
         }
         finally { EndPointerSort(); }
     }

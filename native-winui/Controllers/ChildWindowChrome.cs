@@ -17,6 +17,7 @@ public static class ChildWindowChrome
 
     private sealed class Registration
     {
+        private bool _closed;
         internal Registration(Window window)
         {
             var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "app-icon.ico");
@@ -41,9 +42,11 @@ public static class ChildWindowChrome
             window.Content = root;
             window.ExtendsContentIntoTitleBar = true;
             window.SetTitleBar(drag);
+            var appWindow = window.AppWindow;
             void Refresh()
             {
-                var bar = window.AppWindow.TitleBar;
+                if (_closed) return;
+                var bar = appWindow.TitleBar;
                 var dark = root.ActualTheme == ElementTheme.Dark;
                 bar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
                 bar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
@@ -56,12 +59,22 @@ public static class ChildWindowChrome
                 var scale = root.XamlRoot?.RasterizationScale ?? 1;
                 drag.Margin = new Thickness(12, 0, Math.Max(138, bar.RightInset / scale + 8), 0);
             }
-            root.Loaded += (_, _) => Refresh();
-            root.ActualThemeChanged += (_, _) => Refresh();
-            root.SizeChanged += (_, _) => Refresh();
+            RoutedEventHandler loaded = (_, _) => Refresh();
+            Windows.Foundation.TypedEventHandler<FrameworkElement, object> themeChanged = (_, _) => Refresh();
+            SizeChangedEventHandler sizeChanged = (_, _) => Refresh();
+            root.Loaded += loaded;
+            root.ActualThemeChanged += themeChanged;
+            root.SizeChanged += sizeChanged;
             Windows.Foundation.TypedEventHandler<Microsoft.UI.Windowing.AppWindow, Microsoft.UI.Windowing.AppWindowChangedEventArgs> changed = (_, _) => Refresh();
-            window.AppWindow.Changed += changed;
-            window.Closed += (_, _) => window.AppWindow.Changed -= changed;
+            appWindow.Changed += changed;
+            window.Closed += (_, _) =>
+            {
+                _closed = true;
+                appWindow.Changed -= changed;
+                root.Loaded -= loaded;
+                root.ActualThemeChanged -= themeChanged;
+                root.SizeChanged -= sizeChanged;
+            };
             Refresh();
         }
     }

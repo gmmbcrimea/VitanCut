@@ -19,6 +19,9 @@ internal static class WindowShelfChecks
         Application.Current.Resources["SectionSurfaceBrush"] = new SolidColorBrush(Microsoft.UI.Colors.DarkGray);
         var panel = new StackPanel();
         var surface = new Border { Child = panel };
+        surface.Width = 94;
+        surface.HorizontalAlignment = HorizontalAlignment.Left;
+        owner.Content = surface;
         using var shelf = new WindowShelfController(owner, panel, surface);
         Require(surface.Background is null, "Empty window shelf is transparent");
         var child = new Window { Title = "Vitan-Cut - Shelf test", Content = new Grid() };
@@ -62,6 +65,25 @@ internal static class WindowShelfChecks
             "Window card title uses larger text across the full width with at most two lines");
         Require(title.Height == 36 && title.LineHeight == 18 && title.LineStackingStrategy == LineStackingStrategy.BlockLineHeight,
             "Two title lines have explicit, unclipped layout space");
+        var settings = new Window { Title = "Настройки", Content = new Grid() };
+        shelf.Track(settings);
+        var settingsCard = (Border)panel.Children[1];
+        settingsCard.Width = 94;
+        settingsCard.Measure(new Windows.Foundation.Size(94, double.PositiveInfinity));
+        settingsCard.Arrange(new Windows.Foundation.Rect(0, 0, 94, 160));
+        settingsCard.UpdateLayout();
+        await System.Threading.Tasks.Task.Delay(50);
+        var settingsTitle = (TextBlock)((StackPanel)settingsCard.Child).Children[1];
+        Require(settingsTitle.Text == "Настройки" && settingsTitle.TextWrapping == TextWrapping.Wrap && settingsTitle.MaxLines == 2,
+            "Short window titles have no injected line break and use native wrapping");
+        var measured = new TextBlock { Text = settingsTitle.Text, FontSize = settingsTitle.FontSize,
+            FontFamily = settingsTitle.FontFamily, FontWeight = settingsTitle.FontWeight };
+        measured.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        var available = settingsCard.ActualWidth - settingsCard.Padding.Left - settingsCard.Padding.Right
+            - settingsCard.BorderThickness.Left - settingsCard.BorderThickness.Right;
+        Require(measured.DesiredSize.Width <= available,
+            "Settings title fits on one line within the available card width");
+        settings.Close();
         var actions = (StackPanel)content.Children[2];
         var open = (Button)actions.Children[0];
         ((IInvokeProvider)new ButtonAutomationPeer(open).GetPattern(PatternInterface.Invoke)).Invoke();

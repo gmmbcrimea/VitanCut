@@ -26,6 +26,7 @@ public static class ThemeService
     public static void Apply(Window window, AppPreferences preferences)
     {
         var registration = Registrations.GetValue(window, static owner => new Registration(owner));
+        if (registration.IsClosed) return;
         ApplySurfaces(preferences);
         UiAnimationSettings.Apply(preferences);
         ApplyAccent(preferences);
@@ -68,6 +69,7 @@ public static class ThemeService
         private bool _layoutInitialized;
         private string? _scale;
         private bool _animationsEnabled;
+        public bool IsClosed { get; private set; }
 
         public bool NeedsLayout(AppPreferences preferences)
         {
@@ -94,7 +96,13 @@ public static class ThemeService
 
         public Registration(Window window)
         {
-            void Refresh() => window.DispatcherQueue.TryEnqueue(() => Apply(window, App.Preferences.Current));
+            void Refresh()
+            {
+                if (!IsClosed) window.DispatcherQueue.TryEnqueue(() =>
+                {
+                    if (!IsClosed) Apply(window, App.Preferences.Current);
+                });
+            }
             EventHandler changed = (_, _) => Refresh();
             Windows.Foundation.TypedEventHandler<UISettings, object> colors = (_, _) => Refresh();
             App.Preferences.Changed += changed;
@@ -102,11 +110,12 @@ public static class ThemeService
             _system.AdvancedEffectsEnabledChanged += colors;
             if (window.Content is FrameworkElement root)
             {
-                root.Loaded += (_, _) => Apply(window, App.Preferences.Current);
-                root.ActualThemeChanged += (_, _) => ApplyCaption(window, root.ActualTheme == ElementTheme.Dark);
+                root.Loaded += (_, _) => { if (!IsClosed) Apply(window, App.Preferences.Current); };
+                root.ActualThemeChanged += (_, _) => { if (!IsClosed) ApplyCaption(window, root.ActualTheme == ElementTheme.Dark); };
             }
             window.Closed += (_, _) =>
             {
+                IsClosed = true;
                 _reveal?.Dispose();
                 App.Preferences.Changed -= changed;
                 _system.ColorValuesChanged -= colors;
@@ -149,6 +158,8 @@ public static class ThemeService
         InterfaceOptions.Inset(padding.Right, scale), InterfaceOptions.Inset(padding.Bottom, scale));
     public static void ApplyLayout(FrameworkElement root, AppPreferences preferences)
     {
+        if (root is ScrollViewer or ListView or ListBox)
+            Controls.RoundedScrollSurface.SetIsEnabled(root, true);
         var compact = preferences.CompactMode;
         var scale = InterfaceOptions.Scale(preferences.InterfaceScale);
         var dense = scale == "compact";

@@ -58,6 +58,7 @@ public sealed partial class ProductWindow
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top
         };
         var scrim = new Grid { Background = new SolidColorBrush(Windows.UI.Color.FromArgb(82, 0, 0, 0)) };
+        Controls.RoundedScrollSurface.SetIsEnabled(surface, true);
         scrim.Children.Add(surface);
         Grid.SetRowSpan(scrim, Root.RowDefinitions.Count);
 

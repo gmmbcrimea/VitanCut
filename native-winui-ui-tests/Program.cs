@@ -68,6 +68,7 @@ partial class Smoke : Application
             }
             Console.WriteLine("PASS: WinUI Translation.Y initialization, animation and reset on a real row visual");
             await ScaleSelectorChecks.RunAsync(window);
+            await RoundedScrollChecks.RunAsync(window);
         }
         catch (Exception error) { Console.WriteLine(error); Environment.ExitCode = 1; }
         finally { window.Close(); Exit(); }

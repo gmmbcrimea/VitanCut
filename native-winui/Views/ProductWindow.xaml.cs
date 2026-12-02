@@ -238,6 +238,7 @@ public sealed partial class ProductWindow : Window
         FillProduct();
         UpdateResponsiveLayout();
         UpdateSummary(reconcileRows: true);
+        InitializeUndo();
     }
 
     private void ConfigureMinimumWindowSize()
@@ -349,6 +350,7 @@ public sealed partial class ProductWindow : Window
         }
         _sourceProduct.Image = resized;
         UpdateImagePreview();
+        CaptureProductUndo(force: true);
     }
 
     private async void UpdateImagePreview()
@@ -464,6 +466,7 @@ public sealed partial class ProductWindow : Window
 
             var savedProduct = CloneProduct(_sourceProduct);
             DetailOrdering.SortForSave(savedProduct);
+            var saveToCatalog = false;
             if (_isNew && !_catalogEditor && _catalog is not null &&
                 !_catalog.GetProducts(_project.Counterparty)
                     .Any(product => string.Equals(product.Name, savedProduct.Name, StringComparison.CurrentCultureIgnoreCase)))
@@ -481,11 +484,14 @@ public sealed partial class ProductWindow : Window
                 };
                 var result = await decision.ShowAsync();
                 if (result == ContentDialogResult.None || _editorClosed || Root.XamlRoot != root) return;
-                if (result == ContentDialogResult.Primary)
-                    _catalog.SaveProduct(_project.Counterparty, null, CloneProduct(savedProduct));
+                saveToCatalog = result == ContentDialogResult.Primary;
             }
 
-            ProductSaved?.Invoke(savedProduct, _isNew);
+            using (App.State.BeginUndoGroup())
+            {
+                if (saveToCatalog) _catalog!.SaveProduct(_project.Counterparty, null, CloneProduct(savedProduct));
+                ProductSaved?.Invoke(savedProduct, _isNew);
+            }
             TraceMaterial("product.save-dispatched", outcome: ProductSaved is null ? "no-handler" : "handler-returned",
                 value: savedProduct.Details.Count(detail => !string.IsNullOrEmpty(detail.MaterialId)));
             Close();
@@ -514,6 +520,7 @@ public sealed partial class ProductWindow : Window
         _sourceProduct.LegHeight = LegHeightBox.Value;
         _sourceProduct.FixedSizes = _fixedNameBoxes.Select((box, index) => new FixedSize
         {
+            Id = _sourceProduct.FixedSizes.ElementAtOrDefault(index)?.Id ?? new FixedSize().Id,
             Name = box.Text.Trim(),
             Value = _fixedValueBoxes[index].Value
         }).ToList();

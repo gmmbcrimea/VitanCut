@@ -103,6 +103,29 @@
       <Setter Property="TextWrapping" Value="NoWrap" />
     </Style>
     <Style x:Key="CatalogNavigationItemStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}" />
+    <Style x:Key="SettingsNavigationItemStyle" TargetType="ListViewItem">
+      <Setter Property="MinHeight" Value="36" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="UseSystemFocusVisuals" Value="True" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListViewItem">
+            <Border x:Name="NavigationItemSurface" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+              <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                  <VisualState x:Name="Normal" />
+                  <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="NavigationItemSurface.Opacity" Value="0.85"/></VisualState.Setters></VisualState>
+                  <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="NavigationItemSurface.Opacity" Value="0.65"/></VisualState.Setters></VisualState>
+                  <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="NavigationItemSurface.Opacity" Value="0.4"/></VisualState.Setters></VisualState>
+                </VisualStateGroup>
+              </VisualStateManager.VisualStateGroups>
+              <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center" />
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="SectionTitleTextBlockStyle" TargetType="TextBlock">
       <Setter Property="FontSize" Value="{StaticResource UiPageSize}" />
       <Setter Property="FontWeight" Value="SemiBold" />
@@ -118,6 +141,7 @@
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <Style x:Key="PaneSurfaceStyle" TargetType="Border">
+      <Setter Property="controls:RoundedScrollSurface.IsEnabled" Value="True" />
       <Setter Property="Background" Value="{StaticResource PaneGlassBrush}" />
       <Setter Property="BorderBrush" Value="{StaticResource PanelStrokeBrush}" />
       <Setter Property="BorderThickness" Value="1" />
@@ -127,6 +151,7 @@
       <Setter Property="Background" Value="{StaticResource SidebarSurfaceBrush}" />
     </Style>
     <Style x:Key="SettingsSectionStyle" TargetType="Border">
+      <Setter Property="controls:RoundedScrollSurface.IsEnabled" Value="True" />
       <Setter Property="Background" Value="{StaticResource SectionSurfaceBrush}" />
       <Setter Property="BorderBrush" Value="{StaticResource PanelStrokeBrush}" />
       <Setter Property="BorderThickness" Value="1" />
@@ -147,6 +172,7 @@
       <Setter Property="CornerRadius" Value="6" />
     </Style>
     <Style x:Key="ListSurfaceStyle" TargetType="Border">
+      <Setter Property="controls:RoundedScrollSurface.IsEnabled" Value="True" />
       <Setter Property="Background" Value="{StaticResource SoftPanelBrush}" />
       <Setter Property="BorderBrush" Value="{StaticResource PanelStrokeBrush}" />
       <Setter Property="BorderThickness" Value="1" />

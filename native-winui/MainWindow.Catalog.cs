@@ -95,6 +95,7 @@ public sealed partial class MainWindow
         ListView MakeList(IEnumerable<CustomerProductItem> products)
         {
             var list = new ListView { SelectionMode = ListViewSelectionMode.Single, IsItemClickEnabled = true };
+            RoundedScrollSurface.SetIsEnabled(list, true);
             ScrollViewer.SetVerticalScrollMode(list, ScrollMode.Disabled);
             ScrollViewer.SetVerticalScrollBarVisibility(list, ScrollBarVisibility.Disabled);
             foreach (var item in products)

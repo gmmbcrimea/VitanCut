@@ -108,6 +108,7 @@ public sealed class NotificationOverlay : Grid
                 }
             }
         };
+        Controls.RoundedScrollSurface.SetIsEnabled((Border)_historyFlyout.Content, true);
         _historyButton.Click += (_, _) =>
         {
             BuildHistoryList();

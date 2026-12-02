@@ -55,7 +55,6 @@ public sealed class WindowShelfController(Window owner, StackPanel panel, Border
         private readonly SubclassProc _proc;
         private readonly Border _preview;
         private readonly TextBlock _title;
-        private readonly TextBlock _titleMeasure = new() { FontSize = 13, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
         private IntPtr _thumbnail;
         private bool _maximized;
         private bool _closed;
@@ -77,7 +76,7 @@ public sealed class WindowShelfController(Window owner, StackPanel panel, Border
                 Child = new Image { Source = new BitmapImage(new Uri("ms-appx:///Assets/logo.png")), Height = 32, Stretch = Stretch.Uniform } };
             _title = new TextBlock { Text = CardTitle(window.Title), FontSize = 13, MaxLines = 2,
                 HorizontalAlignment = HorizontalAlignment.Stretch, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis,
+                TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis,
                 LineStackingStrategy = LineStackingStrategy.BlockLineHeight, LineHeight = 18, Height = 36, MinHeight = 36 };
             var open = new Button { Content = new FontIcon { Glyph = "\uE8A7", FontSize = 12 }, MinWidth = 28, Width = 28, Height = 26, MinHeight = 26, Padding = new Thickness(0) };
             var close = new Button { Content = new FontIcon { Glyph = "\uE8BB", FontSize = 12 }, MinWidth = 28, Width = 28, Height = 26, MinHeight = 26, Padding = new Thickness(0) };
@@ -99,7 +98,6 @@ public sealed class WindowShelfController(Window owner, StackPanel panel, Border
                 Restore();
                 args.Handled = true;
             };
-            _title.SizeChanged += (_, _) => RefreshTitle();
             ToolTipService.SetToolTip(Card, CardTitle(window.Title));
             SetWindowSubclass(_hwnd, _proc, SubclassId, IntPtr.Zero);
             _maximized = (window.AppWindow.Presenter as OverlappedPresenter)?.State == OverlappedPresenterState.Maximized;
@@ -130,27 +128,7 @@ public sealed class WindowShelfController(Window owner, StackPanel panel, Border
 
         private void RefreshTitle()
         {
-            var title = CardTitle(_window.Title).Replace('\r', ' ').Replace('\n', ' ');
-            var width = _title.ActualWidth;
-            if (width <= 0) { _title.Text = title; return; }
-            bool Fits(string text)
-            {
-                _titleMeasure.Text = text;
-                _titleMeasure.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-                return _titleMeasure.DesiredSize.Width <= width;
-            }
-            if (Fits(title)) { _title.Text = title; return; }
-            var elements = System.Globalization.StringInfo.ParseCombiningCharacters(title);
-            var end = 0;
-            foreach (var position in elements.Skip(1))
-            {
-                if (!Fits(title[..position])) break;
-                end = position;
-            }
-            if (end == 0) end = elements.Length > 1 ? elements[1] : title.Length;
-            var space = title.LastIndexOf(' ', Math.Min(end, title.Length - 1));
-            if (space > 0) end = space;
-            _title.Text = title[..end].TrimEnd() + "\n" + title[end..].TrimStart();
+            _title.Text = CardTitle(_window.Title).Replace('\r', ' ').Replace('\n', ' ');
         }
 
         private void Restore()

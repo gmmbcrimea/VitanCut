@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../native-winui/Services/JsonUndoHistory.cs" Link="Services/JsonUndoHistory.cs" />
     <Compile Include="../native-winui/Services/UpdateChannels.cs" Link="Services/UpdateChannels.cs" />
     <Compile Include="../native-winui/Services/AppUpdateService.Downloads.cs" Link="Services/AppUpdateService.Downloads.cs" />
     <Compile Include="../native-winui/Services/RecycledFieldCleanup.cs" Link="Services/RecycledFieldCleanup.cs" />

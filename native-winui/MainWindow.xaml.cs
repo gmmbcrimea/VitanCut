@@ -90,6 +90,7 @@ public sealed partial class MainWindow : Window
     {
         _minSizeSubclassProc = MinSizeSubclassProc;
         InitializeComponent();
+        BindSettingsSurface();
         foreach (var splitter in new[] { MaterialCategoriesSplitter, MaterialListSplitter })
         {
             splitter.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(MaterialSplitterPressed), true);
@@ -120,16 +121,17 @@ public sealed partial class MainWindow : Window
             ("projects", ProjectsPage, ProjectsTabButton, false),
             ("customers", CustomersPage, CustomersTabButton, false),
             ("materials", MaterialsPage, MaterialsTabButton, false),
-            ("catalog", CatalogPage, CatalogTabButton, false),
-            ("settings", SettingsPage, SettingsTabButton, true));
+            ("catalog", CatalogPage, CatalogTabButton, false));
         _settingsPage = new SettingsPageController(
             ContentHost, ThemeSelector, AccentSelector, InterfaceScaleSelector, AnimationsSwitch, CutExportFormatBox, DetailingExportFormatBox, CutTrimBox, CutGapBox,
             AppearancePanel, CuttingPanel, DetailingPanel, DatabasePanel,
             ProjectsPage, CustomersPage, MaterialsPage, CatalogPage, SettingsPage);
-        _dialogs = new DialogService(() => Root.XamlRoot, App.Catalog, () => WindowNative.GetWindowHandle(this));
+        _dialogs = new DialogService(() => _settingsWindow is { IsActive: true } settings ? settings.DialogRoot : Root.XamlRoot,
+            App.Catalog, () => WindowNative.GetWindowHandle(_settingsWindow is { IsActive: true } settings ? settings : this));
         _windowShelf = new WindowShelfController(this, WindowCardsPanel, WindowCardsSurface);
         Closed += (_, _) => _windowShelf.Dispose();
         _childWindows = new OwnedWindowActivator(this, _windowShelf.Track);
+        UndoKeys.Attach(Root, UndoApplicationAction);
         _productWindows = new ProductWindowCoordinator(_childWindows, App.Projects, App.Catalog);
         _reports = new ReportWindowCoordinator(_childWindows, App.State, App.Projects);
         _databaseTransfer = new DatabaseTransferController(this, App.State);
@@ -663,6 +665,7 @@ public sealed partial class MainWindow : Window
 
     private void ShowTab(string tab)
     {
+        if (tab == "settings") { QueueBackgroundOperation(OpenSettingsWindowAsync, "Настройки"); return; }
         var returningToProject = tab == "projects" && ProjectsPage.Visibility != Visibility.Visible;
         _navigation.Show(tab, App.Preferences.Current.AnimationsEnabled);
         if (tab != "projects") _priceCheckedProjectId = null;
@@ -1776,13 +1779,13 @@ public sealed partial class MainWindow : Window
 
     private async void ExportDatabaseClick(object sender, RoutedEventArgs e)
     {
-        var result = await _databaseTransfer.ExportAsync();
+        var result = await (_settingsWindow is { } settings ? new DatabaseTransferController(settings, App.State) : _databaseTransfer).ExportAsync();
         if (result is not null) ShowDatabaseMessage(result);
     }
 
     private async void ImportDatabaseClick(object sender, RoutedEventArgs e)
     {
-        var result = await _databaseTransfer.ImportAsync();
+        var result = await (_settingsWindow is { } settings ? new DatabaseTransferController(settings, App.State) : _databaseTransfer).ImportAsync();
         if (result is null) return;
 
         if (result.Imported && result.Succeeded)
@@ -2060,8 +2063,8 @@ public sealed partial class MainWindow : Window
         {
             var dialog = new ContentDialog
             {
-                XamlRoot = Root.XamlRoot,
-                RequestedTheme = Root.ActualTheme,
+                XamlRoot = SettingsDialogRoot,
+                RequestedTheme = (SettingsDialogRoot?.Content as FrameworkElement)?.ActualTheme ?? Root.ActualTheme,
                 Title = UiText.Get("Заменить локальные изменения?"),
                 Content = UiText.Get("Несинхронизированные локальные изменения будут заменены облачной версией. Сначала опубликуйте их, если они нужны."),
                 PrimaryButtonText = UiText.Get("Загрузить облачную версию"),
@@ -2099,8 +2102,8 @@ public sealed partial class MainWindow : Window
 
         var dialog = new ContentDialog
         {
-            XamlRoot = Root.XamlRoot,
-            RequestedTheme = Root.ActualTheme,
+            XamlRoot = SettingsDialogRoot,
+            RequestedTheme = (SettingsDialogRoot?.Content as FrameworkElement)?.ActualTheme ?? Root.ActualTheme,
             Title = UiText.Get("История облачных версий"),
             Content = new StackPanel
             {

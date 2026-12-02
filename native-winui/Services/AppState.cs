@@ -10,6 +10,11 @@ public sealed class AppState
 
     private bool _canSave;
     private long _revision;
+    private readonly JsonUndoHistory _undo = new();
+    private string? _lastSavedJson;
+    private int _undoGroupDepth;
+    private string? _undoGroupBefore;
+    public bool CanUndo => _undo.Count > 0;
     private readonly JsonSerializerOptions _jsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -25,6 +30,8 @@ public sealed class AppState
 
     public void Load(string? path = null)
     {
+        _undo.Clear();
+        _undoGroupBefore = null;
         _canSave = false;
         if (path is null)
         {
@@ -69,7 +76,9 @@ public sealed class AppState
     {
         if (!_canSave) throw new InvalidOperationException("База не открыта. Сохранение отменено.");
         Normalize();
-        WriteDatabase(DatabasePath, SerializeDatabase(Database), DatabasePath + ".bak");
+        var json = SerializeDatabase(Database);
+        WriteDatabase(DatabasePath, json, DatabasePath + ".bak");
+        _lastSavedJson = json;
         Interlocked.Increment(ref _revision);
     }
 
@@ -81,12 +90,48 @@ public sealed class AppState
         {
             mutation();
             Save();
+            if (_undoGroupDepth > 0) _undoGroupBefore ??= previous;
+            else _undo.Record(previous, _lastSavedJson!);
         }
         catch
         {
             Database = ReadDatabase(previous);
             Normalize();
             throw;
+        }
+    }
+
+    public bool Undo()
+    {
+        if (!_canSave) throw new InvalidOperationException("База не открыта.");
+        if (_undoGroupDepth > 0) return false;
+        var previous = Database;
+        try
+        {
+            return _undo.Undo(SerializeDatabase(Database), restored =>
+            {
+                Database = ReadDatabase(restored);
+                Save();
+            });
+        }
+        catch { Database = previous; throw; }
+    }
+
+    public IDisposable BeginUndoGroup()
+    {
+        _undoGroupDepth++;
+        return new UndoGroup(this);
+    }
+
+    private sealed class UndoGroup(AppState state) : IDisposable
+    {
+        private AppState? _state = state;
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _state, null) is not { } owner || --owner._undoGroupDepth != 0) return;
+            var before = owner._undoGroupBefore;
+            owner._undoGroupBefore = null;
+            if (before is not null) owner._undo.Record(before, owner.SerializeDatabase(owner.Database));
         }
     }
 
@@ -128,6 +173,8 @@ public sealed class AppState
                 durableCommit(SerializeDatabase(Database));
                 Interlocked.Increment(ref _revision);
             }
+            _undo.Clear();
+            _undoGroupBefore = null;
         }
         catch
         {
@@ -155,6 +202,8 @@ public sealed class AppState
             Database = imported;
             Normalize();
             Save();
+            _undo.Clear();
+            _undoGroupBefore = null;
         }
         catch
         {
