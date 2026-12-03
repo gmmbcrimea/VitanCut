@@ -201,7 +201,7 @@
                     <Button Content="Создать деталировку"
                             Click="CreateDetailingClick"  l10n:UiLocalization.Properties="Content"/>
                     <Button Content="Сводная таблица" Click="CreateMaterialSummaryClick" l10n:UiLocalization.Properties="Content"/>
-                    <Button Content="Создать карту кроя"
+                    <Button x:Name="ProjectCutButton" Content="Создать карту кроя"
                             Click="CreateCutMapClick"
                             Style="{StaticResource AccentButtonStyle}"  l10n:UiLocalization.Properties="Content"/>
                   </StackPanel>
@@ -316,7 +316,7 @@
                       <TextBlock Text="Добавьте изделие, чтобы начать деталировку." Style="{StaticResource MutedTextBlockStyle}" TextAlignment="Center"  l10n:UiLocalization.Properties="Text"/>
                     </StackPanel>
                   </Grid>
-                  <Button Grid.Row="2" Content="Добавить изделие" Click="AddProductClick" HorizontalAlignment="Left"  l10n:UiLocalization.Properties="Content"/>
+                  <Button x:Name="ProjectAddProductButton" Grid.Row="2" Content="Добавить изделие" Click="AddProductClick" HorizontalAlignment="Left"  l10n:UiLocalization.Properties="Content"/>
                 </Grid>
 
                 <Grid x:Name="PayrollPanel" Grid.Column="1" RowSpacing="10" MinHeight="360">

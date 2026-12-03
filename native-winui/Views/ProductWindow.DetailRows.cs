@@ -232,13 +232,24 @@ public sealed partial class ProductWindow
         if (row.Calculation != calculation || hadError != !string.IsNullOrEmpty(calc.Error))
         {
             row.Calculation = calculation;
-            RenderRowCalculation(row);
         }
+        RenderRowCalculation(row);
         return calc;
     }
 
-    private static void RenderRowCalculation(DetailRow row)
+    private void RenderRowCalculation(DetailRow row)
     {
+        foreach (var box in row.FormulaBoxes)
+        {
+            if (!_formulaFields.TryGetValue(box, out var field)) continue;
+            var unit = row.SelectedMaterial?.Material.Unit;
+            var applicable = field.Width ? unit == "m2" : unit is "m2" or "lm";
+            var error = applicable ? FormulaEvaluator.Evaluate(_sourceProduct, row.Detail, field.Width).Error : "";
+            if (error.Length == 0) box.Description = null;
+            else if (box.Description is not TextBlock message || message.Text != error)
+                box.Description = new TextBlock { Text = error, TextWrapping = TextWrapping.Wrap,
+                    Foreground = (Brush)Application.Current.Resources["UiDangerBrush"] };
+        }
         if (row.CalculationText is not { } text) return;
         text.Text = row.Calculation;
         text.Foreground = (Brush)Application.Current.Resources[string.IsNullOrEmpty(row.CalculationResult?.Error) ? "AppTextBrush" : "UiDangerBrush"];

@@ -120,6 +120,12 @@ public partial class App : Application
             _mainWindow = main;
             main.Activate();
             startup.Close();
+#if VITANCUT_EDITOR_UX_CHECKS
+            await main.CheckEditorUxAsync();
+#endif
+#if VITANCUT_CUT_UX_CHECKS
+            await ReportWindow.RunCutUxChecksAsync();
+#endif
 #if VITANCUT_SETTINGS_CHECKS
             await main.CheckSettingsWindowAsync();
 #endif

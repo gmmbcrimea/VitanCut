@@ -876,6 +876,10 @@ public sealed partial class MainWindow : Window
     {
         _loadingProjects = true;
         _projectPage.Render(SelectedProject, PayrollLabel);
+        var emptyProject = SelectedProject is { Products.Count: 0 };
+        var cuttable = SelectedProject is { } currentProject && CuttingService.HasCuttableParts(App.State, currentProject);
+        ProjectAddProductButton.Style = (Style)Application.Current.Resources[emptyProject ? "AccentButtonStyle" : "UiButtonStyle"];
+        ProjectCutButton.Style = (Style)Application.Current.Resources[cuttable ? "AccentButtonStyle" : "UiButtonStyle"];
         _loadingProjects = false;
         UpdateResponsiveLayout();
         QueueProjectWorkListLayout();

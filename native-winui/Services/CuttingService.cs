@@ -13,6 +13,9 @@ public enum CutReportScope
 
 public static class CuttingService
 {
+    public static bool HasCuttableParts(AppState state, Project project) => DetailItems(state, project)
+        .Any(item => MatchesScope(item.Calc.Material, CutReportScope.MainDsp) && IsSheetMaterial(item.Calc.Material) &&
+            item.Calc.Length > 0 && item.Calc.Width > 0 && ExpandParts(item).Any());
     private const double Gap = 6;
     private const double Trim = 10;
     private static readonly CultureInfo CsvCulture = CultureInfo.GetCultureInfo("ru-RU");

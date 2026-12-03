@@ -72,10 +72,10 @@
           </Grid.ColumnDefinitions>
 
           <Border x:Name="ProductCard" Style="{StaticResource PaneSurfaceStyle}" Padding="16">
-            <StackPanel Spacing="14">
+            <StackPanel x:Name="ProductFieldsPanel" Spacing="14">
               <TextBlock Text="Карточка изделия" Style="{StaticResource CardTitleTextBlockStyle}"  l10n:UiLocalization.Properties="Text"/>
               <TextBox x:Name="ProductNameBox" Header="Название изделия" TextChanged="ProductFieldChanged"  l10n:UiLocalization.Properties="Header"/>
-              <Grid ColumnSpacing="12">
+              <Grid x:Name="PhotoActions" ColumnSpacing="12">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                 <Button Content="Добавить изображение" Click="PickImageClick"  l10n:UiLocalization.Properties="Content"/>
                 <TextBlock x:Name="ProductImageStatusText" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource MutedTextBlockStyle}" TextWrapping="Wrap" />
@@ -106,7 +106,7 @@
             </StackPanel>
           </Border>
 
-          <Border x:Name="FixedSizesCard" Grid.Column="1" Style="{StaticResource PaneSurfaceStyle}" Padding="16">
+          <Expander x:Name="FixedSizesCard" Grid.Column="1" Header="Фото и фиксированные размеры" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
             <StackPanel Spacing="12">
               <TextBlock Text="Фиксированные размеры" Style="{StaticResource CardTitleTextBlockStyle}"  l10n:UiLocalization.Properties="Text"/>
               <Grid x:Name="FixedSizesGrid" ColumnSpacing="12" RowSpacing="10">
@@ -115,7 +115,7 @@
                 </Grid.ColumnDefinitions>
               </Grid>
             </StackPanel>
-          </Border>
+          </Expander>
         </Grid>
 
         <Border Style="{StaticResource PaneSurfaceStyle}" Padding="16">
@@ -150,7 +150,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
               </Grid.RowDefinitions>
-            <Border Margin="5,0" Padding="8" BorderThickness="1" BorderBrush="Transparent">
+            <Border x:Name="DetailsHeaderBorder" Margin="5,0" Padding="8" BorderThickness="1" BorderBrush="Transparent">
             <Grid x:Name="DetailsHeaderGrid" ColumnSpacing="10" SizeChanged="DetailsHeaderSizeChanged">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="2*" />
@@ -198,14 +198,14 @@
             Margin="24,0,24,0" Padding="16,8" CornerRadius="6" Visibility="Collapsed"
             Background="{StaticResource SectionSurfaceBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
             BorderThickness="1" SizeChanged="StickyDetailsToolbarSizeChanged">
-      <Grid ColumnSpacing="12">
+      <StackPanel Spacing="8"><Grid ColumnSpacing="12">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
         <TextBlock Text="Детали" Style="{StaticResource CardTitleTextBlockStyle}" VerticalAlignment="Center" l10n:UiLocalization.Properties="Text" />
         <Grid x:Name="StickyDetailsActionsSlot" Grid.Column="1" />
-      </Grid>
+      </Grid><Grid x:Name="StickyHeaderSlot" HorizontalAlignment="Stretch"/></StackPanel>
     </Border>
 
     <Border Grid.Row="2"

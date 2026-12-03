@@ -31,7 +31,7 @@ public sealed partial class ReportWindow
     private InteractiveSheet? _dropSheet;
     private readonly List<(Canvas Canvas, Rectangle Shape, CutPartView Part)> _ghosts = [];
     private bool _syncingAccessibleSelection;
-    private sealed record AccessibleCutPart(string Id, string Label)
+    private sealed record AccessibleCutPart(string Id, string Label, HashSet<string> Instances)
     {
         public override string ToString() => Label;
     }
@@ -39,12 +39,24 @@ public sealed partial class ReportWindow
     private void InitializeCutTools(string activeId)
     {
         if (_baseline is null) return;
+        AccessibleCutParts.ItemClick += (_, args) =>
+        {
+            if (_syncingAccessibleSelection || _cutBusy || args.ClickedItem is not AccessibleCutPart clicked) return;
+            bool Down(VirtualKey key) => (Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(key) & Windows.UI.Core.CoreVirtualKeyStates.Down) != 0;
+            if (Down(VirtualKey.Control) || Down(VirtualKey.Shift)) return;
+            _selected.Clear();
+            _selected.UnionWith(clicked.Instances);
+            PaintSelection();
+            CurrentMapSheet?.Parts.FirstOrDefault(part => _selected.Contains(part.InstanceId))?.HitRect.StartBringIntoView();
+        };
         AccessibleCutParts.SelectionChanged += (_, _) =>
         {
             if (_syncingAccessibleSelection || _cutBusy) return;
             _selected.Clear();
-            _selected.UnionWith(AccessibleCutParts.SelectedItems.OfType<AccessibleCutPart>().Select(part => part.Id));
+            _selected.UnionWith(AccessibleCutParts.SelectedItems.OfType<AccessibleCutPart>().SelectMany(part => part.Instances));
             PaintSelection();
+            if (CurrentMapSheet is { } sheet && _selected.Count > 0)
+                sheet.Parts.FirstOrDefault(part => _selected.Contains(part.InstanceId))?.HitRect.StartBringIntoView();
         };
         if (_plans.Count == 0) _plans.Add(CutPlanService.Capture(_baseline, _signature, "Автоматический", "Гильотинный", true));
         _activePlanId = _plans.FirstOrDefault(p => p.Id == activeId && CutPlanService.Restore(_baseline, p) is not null)?.Id
@@ -81,10 +93,11 @@ public sealed partial class ReportWindow
             PaintSelection();
         };
         Root.KeyDown += (_, e) => { if (e.Key == VirtualKey.Escape) { CancelGesture(); _selected.Clear(); PaintSelection(); } };
-        Closed += (_, _) => { _cutClosed = true; CancelGesture(); };
+        Closed += (_, _) => { _cutClosed = true; CompositionTarget.Rendering -= CenterMapFrame; CancelGesture(); };
         ReportScroll.SizeChanged += (_, _) => SizeSheetViews();
         RefreshVariants();
         RenderCut();
+        InitializeMapNavigation();
     }
 
     private void RefreshVariants()
@@ -103,18 +116,64 @@ public sealed partial class ReportWindow
         _loadingVariants = false;
     }
 
-    private void ChangeVariant(object sender, SelectionChangedEventArgs e)
+    private bool HasUnsavedLayout => _cutReport is not null && _editOrigin is not null &&
+        LayoutState(_cutReport) != LayoutState(_editOrigin);
+
+    private void ShowUnplacedClick(object sender, RoutedEventArgs args)
     {
+        if (_unplacedList is null) return;
+        _unplacedList.IsExpanded = true;
+        DispatcherQueue.TryEnqueue(() => _unplacedList?.StartBringIntoView());
+    }
+
+    private async Task<bool> ConfirmIncompleteExportAsync()
+    {
+        if (_cutReport is null || _cutReport.Unplaced.Count == 0) return true;
+        return await ShowCutDialogAsync(new ContentDialog { XamlRoot = Root.XamlRoot, RequestedTheme = Root.ActualTheme,
+            Title = "Неполная карта раскроя", Content = $"Не размещено деталей: {_cutReport.Unplaced.Count}. Экспортировать неполную карту?",
+            PrimaryButtonText = "Экспортировать всё равно", CloseButtonText = "Отмена",
+            DefaultButton = ContentDialogButton.Close }) == ContentDialogResult.Primary;
+    }
+
+    private async Task<ContentDialogResult> ShowCutDialogAsync(ContentDialog dialog)
+    {
+#if VITANCUT_CUT_UX_CHECKS
+        PrepareCheckDialog(dialog);
+#endif
+        return await dialog.ShowAsync();
+    }
+
+    private string LayoutState(CutReport report) => System.Text.Json.JsonSerializer.Serialize(
+        new { Plan = CutPlanService.Capture(report, _signature, "", "").Layout,
+            Counts = report.Groups.Select(g => new { g.MaterialId, Count = g.Sheets.Count }) });
+
+    private async void ChangeVariant(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loadingVariants && _cutBusy) { RefreshVariants(); return; }
         if (_loadingVariants || _cutBusy || _baseline is null || CutVariantBox.SelectedItem is not ComboBoxItem { Tag: SavedCutPlan plan }) return;
+        if (plan.Id == _activePlanId) return;
+        RefreshVariants();
         var restored = CutPlanService.Restore(_baseline, plan);
         if (restored is null) return;
+        _cutBusy = true;
+        SetExportBusy(true);
         try
         {
+            if (HasUnsavedLayout)
+            {
+                var answer = await ShowCutDialogAsync(new ContentDialog { XamlRoot = Root.XamlRoot, RequestedTheme = Root.ActualTheme,
+                    Title = "Есть несохранённые правки", Content = "Сохранить текущий вариант перед переключением?",
+                    PrimaryButtonText = "Сохранить вариант", SecondaryButtonText = "Не сохранять", CloseButtonText = "Остаться",
+                    DefaultButton = ContentDialogButton.Close });
+                if (answer == ContentDialogResult.None || _cutClosed) return;
+                if (answer == ContentDialogResult.Primary && !await SaveCurrentLayoutAsync()) return;
+            }
             _savePlans?.Invoke(_plans, plan.Id);
             CancelGesture(); _activePlanId = plan.Id; _cutReport = restored; _editOrigin = restored;
             _selected.Clear(); _undo.Clear(); RenderCut();
         }
         catch (Exception error) { HintText.Text = error.Message; RefreshVariants(); }
+        finally { _cutBusy = false; if (!_cutClosed) { RefreshVariants(); SetExportBusy(false); } }
     }
 
     private void RenderCut()
@@ -123,11 +182,14 @@ public sealed partial class ReportWindow
         var scroll = ReportScroll.VerticalOffset;
         var previousTarget = (TargetSheetBox.SelectedItem as ComboBoxItem)?.Tag as InteractiveSheet;
         BuildCutReport(_cutReport);
+        RefreshMapNavigation();
+        UnsavedLayoutText.Visibility = HasUnsavedLayout ? Visibility.Visible : Visibility.Collapsed;
+        UnplacedWarning.Visibility = _cutReport.Unplaced.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UnplacedWarningText.Text = $"Не размещено деталей: {_cutReport.Unplaced.Count}";
         _syncingAccessibleSelection = true;
         try
         {
-            AccessibleCutParts.ItemsSource = _interactiveSheets.SelectMany(sheet => sheet.Parts.Select(part =>
-                new AccessibleCutPart(part.InstanceId, $"Лист {sheet.Number} · {part.Placement.DetailName} · {N(part.Length)} × {N(part.Width)} мм"))).ToList();
+            RefreshMapParts();
         }
         finally { _syncingAccessibleSelection = false; }
         SizeSheetViews();
@@ -148,18 +210,25 @@ public sealed partial class ReportWindow
         CutMetricsText.Text = UiText.Format($"Листов: {CutOptimization.SheetCount(_cutReport)}\nПлощадь листов: {N(sheetArea)} м²\nПолезных остатков: {metrics.Remainders.Count}\nРезов: {metrics.Cuts.Count}\nДлина резов: {N(metrics.Cuts.Length / 1000)} м");
         HintText.Text = UiText.Format($"Листов: {CutOptimization.SheetCount(_cutReport)} · Не размещено: {_cutReport.Unplaced.Count}");
         DispatcherQueue.TryEnqueue(() => ReportScroll.ChangeView(null, scroll, null, true));
+        RefreshMapNavigation();
     }
 
     private void SizeSheetViews()
     {
-        var width = Math.Max(160, (ReportScroll.ActualWidth > 0 ? ReportScroll.ActualWidth : AppWindow.Size.Width - 224) - 100);
-        var height = Math.Max(200, (ReportScroll.ActualHeight > 0 ? ReportScroll.ActualHeight : AppWindow.Size.Height - 40) - 290);
+        if (_cutClosed || _cutReport is null) return;
+        var viewportWidth = Math.Max(1, (ReportScroll.ActualWidth > 0 ? ReportScroll.ActualWidth : AppWindow.Size.Width - 224)
+            - ReportScroll.Padding.Left - ReportScroll.Padding.Right);
+        var width = Math.Max(1, viewportWidth - 68);
+        var height = Math.Max(100, (ReportScroll.ActualHeight > 0 ? ReportScroll.ActualHeight : AppWindow.Size.Height - 40) - 180);
         foreach (var sheet in _interactiveSheets)
         {
             var ratio = sheet.Width / sheet.Height;
-            sheet.Host.Width = Math.Min(width, height * ratio);
+            sheet.Host.Width = _manualMapZoom && _manualMapScale > 0 ? sheet.Width * _manualMapScale : Math.Min(width, height * ratio);
             sheet.Host.Height = sheet.Host.Width / ratio;
         }
+        // Legends must wrap within the viewport rather than widening the entire scrolling document.
+        ReportContent.Width = Math.Max(viewportWidth, _interactiveSheets.Select(sheet => sheet.Host.Width + 68).DefaultIfEmpty(viewportWidth).Max());
+        RequestMapCenter();
         PaintSelection();
     }
 
@@ -172,6 +241,11 @@ public sealed partial class ReportWindow
             part.Rect.Stroke = _selected.Contains(part.InstanceId) ? Brush("#102233") : CutStrokeBrush();
             var scale = part.Sheet.Host.Width / (part.Sheet.Width * BaseCutScale);
             part.Rect.StrokeThickness = (_selected.Contains(part.InstanceId) ? 3 : 1.25) / scale;
+            if (part.SelectionOutline is { } outline)
+            {
+                outline.Visibility = _selected.Contains(part.InstanceId) ? Visibility.Visible : Visibility.Collapsed;
+                outline.StrokeThickness = 4 / scale;
+            }
             part.Label.FontSize = Math.Min(14 / scale, Math.Max(1, Math.Min(part.Rect.Width, part.Rect.Height) - 4));
         }
         SelectionText.Text = UiText.Format($"Выделено: {_selected.Count}");
@@ -181,7 +255,7 @@ public sealed partial class ReportWindow
         {
             foreach (var part in AccessibleCutParts.Items.OfType<AccessibleCutPart>())
             {
-                var selected = _selected.Contains(part.Id);
+                var selected = part.Instances.Overlaps(_selected);
                 if (selected && !AccessibleCutParts.SelectedItems.Contains(part)) AccessibleCutParts.SelectedItems.Add(part);
                 if (!selected && AccessibleCutParts.SelectedItems.Contains(part)) AccessibleCutParts.SelectedItems.Remove(part);
             }
@@ -196,22 +270,31 @@ public sealed partial class ReportWindow
     {
         if (_cutBusy || _cutReport is null) return;
         _cutBusy = true;
+        SetExportBusy(true);
         try
         {
+            await SaveCurrentLayoutAsync();
+        }
+        catch (Exception error) { HintText.Text = error.Message; }
+        finally { _cutBusy = false; if (!_cutClosed) SetExportBusy(false); }
+    }
+
+    private async Task<bool> SaveCurrentLayoutAsync()
+    {
+        if (_cutReport is null || _savePlans is null) return false;
             var existing = _plans.FirstOrDefault(p => p.Id == _activePlanId && !p.Automatic);
             var name = new TextBox { Text = existing?.Name ?? $"Пользовательский {DateTime.Now:dd.MM HH:mm}", MaxLength = 100 };
             var dialog = new ContentDialog { XamlRoot = Root.XamlRoot, RequestedTheme = Root.ActualTheme, Title = UiText.Get("Сохранить вариант"), Content = name,
                 PrimaryButtonText = UiText.Get("Сохранить"), CloseButtonText = UiText.Get("Отмена"), DefaultButton = ContentDialogButton.Primary };
-            if (existing is null && (await dialog.ShowAsync() != ContentDialogResult.Primary || string.IsNullOrWhiteSpace(name.Text))) return;
+            if (existing is null && (await ShowCutDialogAsync(dialog) != ContentDialogResult.Primary || string.IsNullOrWhiteSpace(name.Text) || _cutClosed)) return false;
             var plan = CutPlanService.Capture(_cutReport, _signature, name.Text.Trim(), "Пользовательский");
             if (existing is not null) plan.Id = existing.Id;
             var next = _plans.Where(p => p.Id != plan.Id).Append(plan).ToList();
             _savePlans?.Invoke(next, plan.Id);
             _plans = next; _activePlanId = plan.Id; _editOrigin = _cutReport;
             RefreshVariants(); HintText.Text = UiText.Get("Вариант сохранён в проекте");
-        }
-        catch (Exception error) { HintText.Text = error.Message; }
-        finally { _cutBusy = false; PaintSelection(); }
+            UnsavedLayoutText.Visibility = Visibility.Collapsed;
+            return true;
     }
 
     private bool CommitEdit(CutReport nextReport, bool remember = true)
@@ -462,6 +545,7 @@ public sealed partial class ReportWindow
                 compute = () => CutEditing.MoveToNewSheet(report, ids, part.Sheet.MaterialId, part.Sheet.Number, anchorId);
             }
         }
+        else if (_dragPart is { } clicked) SelectMapPosition(clicked);
         CancelGesture(); PaintSelection(); e.Handled = true;
         if (compute is not null) await ComputeEditAsync(compute);
     }

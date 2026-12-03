@@ -63,7 +63,11 @@ public sealed partial class ProductWindow : Window
 
     private void DetailsToolbarSizeChanged(object sender, SizeChangedEventArgs e) => UpdateStickyDetailActions();
 
-    private void StickyDetailsToolbarSizeChanged(object sender, SizeChangedEventArgs e) => UpdateStickyDetailClip();
+    private void StickyDetailsToolbarSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        UpdateStickyHeader();
+        UpdateStickyDetailClip();
+    }
 
     private void UpdateStickyDetailClip()
     {
@@ -91,7 +95,7 @@ public sealed partial class ProductWindow : Window
         var top = DetailsToolbarHeader.TransformToVisual(ProductScrollViewer).TransformPoint(new Windows.Foundation.Point()).Y;
         var pin = top < 0;
         var pinned = StickyDetailsActionsSlot.Children.Contains(DetailsActionsPanel);
-        if (pin == pinned) { UpdateStickyDetailClip(); return; }
+        if (pin == pinned) { UpdateStickyHeader(); UpdateStickyDetailClip(); return; }
         var focused = FocusManager.GetFocusedElement(Root.XamlRoot) as Control;
         var restoreFocus = false;
         for (DependencyObject? parent = focused; parent is not null; parent = VisualTreeHelper.GetParent(parent))
@@ -105,12 +109,19 @@ public sealed partial class ProductWindow : Window
                 DetailsActionsSlot.Height = DetailsActionsPanel.ActualHeight;
                 DetailsActionsSlot.Children.Remove(DetailsActionsPanel);
                 StickyDetailsActionsSlot.Children.Add(DetailsActionsPanel);
+                DetailsTable.Children.Remove(DetailsHeaderBorder);
+                // Reserve its original space so pinning does not change the scroll extent.
+                DetailsTable.RowDefinitions[0].Height = new GridLength(DetailsHeaderBorder.ActualHeight);
+                StickyHeaderSlot.Children.Add(DetailsHeaderBorder);
                 StickyDetailsToolbar.Visibility = Visibility.Visible;
             }
             else
             {
                 StickyDetailsActionsSlot.Children.Remove(DetailsActionsPanel);
                 DetailsActionsSlot.Children.Add(DetailsActionsPanel);
+                StickyHeaderSlot.Children.Remove(DetailsHeaderBorder);
+                DetailsTable.Children.Add(DetailsHeaderBorder);
+                DetailsTable.RowDefinitions[0].Height = GridLength.Auto;
                 StickyDetailsToolbar.Visibility = Visibility.Collapsed;
                 DetailsActionsSlot.Width = double.NaN;
                 DetailsActionsSlot.Height = double.NaN;
@@ -118,6 +129,7 @@ public sealed partial class ProductWindow : Window
         }
         finally { _updatingStickyDetailActions = false; }
         if (restoreFocus) focused?.Focus(FocusState.Programmatic);
+        UpdateStickyHeader();
         UpdateStickyDetailClip();
     }
 
@@ -135,8 +147,23 @@ public sealed partial class ProductWindow : Window
         DetailsHorizontalScroll.Visibility = DetailsHorizontalScroll.Maximum > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void DetailsHorizontalScrollChanged(object sender, RangeBaseValueChangedEventArgs e) =>
+    private void DetailsHorizontalScrollChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
         DetailsHorizontalOffset.X = -e.NewValue;
+        UpdateStickyHeader();
+    }
+
+    private void UpdateStickyHeader()
+    {
+        if (StickyHeaderSlot is null || DetailsHeaderBorder is null) return;
+        var pinned = StickyHeaderSlot.Children.Contains(DetailsHeaderBorder);
+        DetailsHeaderBorder.Width = pinned ? Math.Max(0, DetailsTable.Width - 10) : double.NaN;
+        DetailsHeaderBorder.HorizontalAlignment = pinned ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+        if (DetailsHeaderBorder.RenderTransform is not TranslateTransform offset)
+            DetailsHeaderBorder.RenderTransform = offset = new TranslateTransform();
+        offset.X = pinned ? DetailsHorizontalOffset.X : 0;
+        StickyHeaderSlot.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, StickyHeaderSlot.ActualWidth, StickyHeaderSlot.ActualHeight) };
+    }
 
     private void DetailsHeaderSizeChanged(object sender, SizeChangedEventArgs e) => UpdateDetailColumns();
 
@@ -173,6 +200,12 @@ public sealed partial class ProductWindow : Window
         _catalogEditor = catalogEditor;
 
         InitializeComponent();
+        var productFields = ProductFieldsPanel;
+        productFields.Children.Remove(PhotoActions);
+        productFields.Children.Remove(ProductImagePreview);
+        var extraFields = (Panel)FixedSizesCard.Content;
+        extraFields.Children.Insert(0, PhotoActions);
+        extraFields.Children.Insert(1, ProductImagePreview);
         ConfigureDetailReorderViewport();
         EditorClipboardKeys.Attach(Root, CopySelectedDetails, PasteCopiedDetails);
         DetailsRowsPanel.ContextRequested += (_, args) =>

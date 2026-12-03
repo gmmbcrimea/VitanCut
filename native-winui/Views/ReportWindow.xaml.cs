@@ -30,6 +30,7 @@ public sealed partial class ReportWindow : Window
     private readonly DetailingReport? _detailingReport;
     private readonly Func<Task>? _openAdditionalCut;
     private bool? _narrowLayout;
+    private Expander? _unplacedList;
 
     public ReportWindow(CutReport report, IReadOnlyList<SavedCutPlan> plans, string activeId, Action<IReadOnlyList<SavedCutPlan>, string> savePlans,
         Func<Task>? openAdditionalCut = null, bool isAdditional = false)
@@ -65,6 +66,10 @@ public sealed partial class ReportWindow : Window
         App.Preferences.Apply(this);
         AppWindow.Resize(new SizeInt32(1180, 820));
         InitializeCutTools(activeId);
+        SaveReportButton.Content = "Экспорт";
+        var exportLabel = "Экспорт PDF / Excel";
+        ToolTipService.SetToolTip(SaveReportButton, exportLabel);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SaveReportButton, exportLabel);
     }
 
     public ReportWindow(CutReport report) : this(report, [], "", (_, _) => { })
@@ -135,6 +140,7 @@ public sealed partial class ReportWindow : Window
     {
         using var measurement = App.UiPerformance.Measure(UiWork.CuttingReport);
         ContentPanel.Children.Clear();
+        _unplacedList = null;
         _interactiveSheets.Clear();
         if (!report.Groups.Any())
         {
@@ -154,11 +160,12 @@ public sealed partial class ReportWindow : Window
                     TextWrapping = TextWrapping.Wrap
                 });
             }
-            ContentPanel.Children.Add(new Expander
+            _unplacedList = new Expander
             {
                 Header = UiText.Format($"Не размещено: {report.Unplaced.Count}"), HorizontalAlignment = HorizontalAlignment.Stretch,
                 Content = new ScrollViewer { Content = warning, MaxHeight = 220, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
-            });
+            };
+            ContentPanel.Children.Add(_unplacedList);
         }
         foreach (var group in report.Groups)
         {
@@ -250,7 +257,7 @@ public sealed partial class ReportWindow : Window
 
         host.Child = canvas;
         stack.Children.Add(host);
-        stack.Children.Add(Legend(sheet.Placements));
+        stack.Children.Add(Legend(interactive));
         wrap.Child = stack;
         return wrap;
     }
@@ -262,11 +269,21 @@ public sealed partial class ReportWindow : Window
             var block = new Border { Width = remainder.Length * BaseCutScale, Height = remainder.Width * BaseCutScale,
                 Background = Brush(CutColors.RemainderFill(_cutReport?.Palette ?? "blue", App.Preferences.Current.RemainderColor)),
                 BorderBrush = Brush(CutColors.RemainderStroke(_cutReport?.Palette ?? "blue", App.Preferences.Current.RemainderColor)), BorderThickness = new Thickness(0.8),
-                IsHitTestVisible = false };
+                IsHitTestVisible = true };
+            var sizeLabel = $"{N(remainder.Length)} × {N(remainder.Width)} мм";
+            ToolTipService.SetToolTip(block, sizeLabel);
+            var remainderContent = new Grid();
+            var hatch = new Canvas { IsHitTestVisible = false,
+                Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, block.Width, block.Height) } };
+            for (double offset = -block.Height; offset < block.Width; offset += 12)
+                hatch.Children.Add(new Line { X1 = offset, Y1 = 0, X2 = offset + block.Height, Y2 = block.Height,
+                    Stroke = block.BorderBrush, StrokeThickness = .7, Opacity = .5 });
+            remainderContent.Children.Add(hatch);
             if (block.Width >= 55 && block.Height >= 26)
-                block.Child = new TextBlock { Text = $"{N(remainder.Length)} × {N(remainder.Width)}", FontSize = 10,
+                remainderContent.Children.Add(new TextBlock { Text = sizeLabel, FontSize = 10,
                     Foreground = Brush(CutColors.RemainderStroke(_cutReport?.Palette ?? "blue", App.Preferences.Current.RemainderColor)), TextTrimming = TextTrimming.CharacterEllipsis,
-                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+            block.Child = remainderContent;
             Canvas.SetLeft(block, remainder.X * BaseCutScale); Canvas.SetTop(block, remainder.Y * BaseCutScale);
             canvas.Children.Add(block);
         }
@@ -315,6 +332,10 @@ public sealed partial class ReportWindow : Window
         part.Rect = rect;
         rect.ContextFlyout = CreateCutPartMenu(part);
         sheet.Canvas.Children.Add(rect);
+        part.SelectionOutline = new Rectangle { Width = rect.Width, Height = rect.Height, Stroke = Brush("#0078D4"),
+            Visibility = Visibility.Collapsed, IsHitTestVisible = false };
+        Canvas.SetZIndex(part.SelectionOutline, 100);
+        sheet.Canvas.Children.Add(part.SelectionOutline);
 
         var hit = new Rectangle
         {
@@ -400,6 +421,11 @@ public sealed partial class ReportWindow : Window
         part.HitRect.Height = part.Rect.Height;
         Canvas.SetLeft(part.Rect, part.X * BaseCutScale);
         Canvas.SetTop(part.Rect, part.Y * BaseCutScale);
+        if (part.SelectionOutline is { } outline)
+        {
+            outline.Width = part.Rect.Width; outline.Height = part.Rect.Height;
+            Canvas.SetLeft(outline, part.X * BaseCutScale); Canvas.SetTop(outline, part.Y * BaseCutScale);
+        }
         Canvas.SetLeft(part.HitRect, part.X * BaseCutScale);
         Canvas.SetTop(part.HitRect, part.Y * BaseCutScale);
         Canvas.SetLeft(part.Label, part.X * BaseCutScale + 2);
@@ -418,11 +444,12 @@ public sealed partial class ReportWindow : Window
     private static double ClampY(CutPartView part, double value) =>
         Clamp(value, part.Sheet.Trim, Math.Max(part.Sheet.Trim, part.Sheet.Height - part.Sheet.Trim - part.Width));
 
-    private static UIElement Legend(IReadOnlyList<CutPlacement> placements)
+    private UIElement Legend(InteractiveSheet sheet)
     {
+        var placements = sheet.Parts.Select(part => part.Placement).ToList();
         var groups = placements
-            .GroupBy(part => part.DisplayNumber).OrderBy(group => group.Key)
-            .Select((group, index) => new { Number = group.Key, Index = index, First = group.First(), Count = group.Count() })
+            .GroupBy(part => (part.ProductId, part.DetailId, part.DisplayNumber)).OrderBy(group => group.Key.DisplayNumber)
+            .Select((group, index) => new { Number = group.Key.DisplayNumber, Index = index, First = group.First(), Count = group.Count() })
             .ToList();
         var grid = new Grid { ColumnSpacing = 20, RowSpacing = 6 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -439,9 +466,11 @@ public sealed partial class ReportWindow : Window
                 FontSize = 13
             };
             var index = item.Index;
-            Grid.SetColumn(text, index / rows);
-            Grid.SetRow(text, index % rows);
-            grid.Children.Add(text);
+            var row = new Button { Content = text, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            row.Click += (_, _) => SelectMapPosition(sheet.Parts.First(part => part.InstanceId == item.First.InstanceId), wholePosition: true);
+            Grid.SetColumn(row, index / rows);
+            Grid.SetRow(row, index % rows);
+            grid.Children.Add(row);
         }
         return grid;
     }
@@ -464,11 +493,17 @@ public sealed partial class ReportWindow : Window
         : DspOnlySwitch.IsOn ? CuttingService.FilterDetailingReportToDsp(_detailingReport) : _detailingReport;
     private async void SaveReportClick(object sender, RoutedEventArgs e)
     {
+        await ExportReportAsync(null);
+    }
+
+    private async Task ExportReportAsync(string? selectedFormat)
+    {
         SetExportBusy(true);
         try
         {
         var isCut = _cutReport is not null;
-        var format = isCut ? App.Preferences.Current.CutExportFormat : App.Preferences.Current.DetailingExportFormat;
+        if (!await ConfirmIncompleteExportAsync()) return;
+        var format = selectedFormat ?? (isCut ? App.Preferences.Current.CutExportFormat : App.Preferences.Current.DetailingExportFormat);
         var extension = format == "xlsx" ? ".xlsx" : ".pdf";
         var picker = new FileSavePicker
         {
@@ -480,7 +515,16 @@ public sealed partial class ReportWindow : Window
         };
         picker.FileTypeChoices.Add(format == "xlsx" ? "Excel" : "PDF", new List<string> { extension });
         InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(this));
-        var file = await picker.PickSaveFileAsync();
+        StorageFile? file;
+#if VITANCUT_CUT_UX_CHECKS
+        if (_checkExportPath is { } targetPath)
+        {
+            var folder = await StorageFolder.GetFolderFromPathAsync(System.IO.Path.GetDirectoryName(targetPath)!);
+            file = await folder.CreateFileAsync(System.IO.Path.GetFileName(targetPath), CreationCollisionOption.ReplaceExisting);
+        }
+        else
+#endif
+        { file = await picker.PickSaveFileAsync(); }
         if (file is null) return;
 
             if (CurrentCutReport() is { } cut)
@@ -505,6 +549,7 @@ public sealed partial class ReportWindow : Window
         SetExportBusy(true);
         try
         {
+            if (!await ConfirmIncompleteExportAsync()) return;
             var temporaryRoot = App.Paths.IsDevelopment ? App.Paths.TemporaryDirectory : System.IO.Path.GetTempPath();
             System.IO.Directory.CreateDirectory(temporaryRoot);
             var path = System.IO.Path.Combine(temporaryRoot, $"vitan-cut-{Guid.NewGuid():N}.pdf");
@@ -529,6 +574,8 @@ public sealed partial class ReportWindow : Window
         ResetLayoutButton.IsEnabled = !busy;
         CutTools.IsHitTestVisible = !busy;
         CutVariantBox.IsEnabled = !busy;
+        MapNavigation.IsHitTestVisible = !busy;
+        if (_mapCommands is not null) _mapCommands.IsEnabled = !busy;
         SaveLayoutButton.IsEnabled = !busy;
         ContentPanel.IsHitTestVisible = !busy;
         if (!busy && _cutReport is not null) PaintSelection();
@@ -818,6 +865,7 @@ public sealed partial class ReportWindow : Window
     {
         public string MaterialId { get; init; } = "";
         public int Number { get; } = sheet.Number;
+        public double Efficiency { get; } = sheet.Efficiency;
         public double Trim { get; } = trim;
         public double Gap { get; } = gap;
         public double Width { get; } = sheet.SheetLength;
@@ -844,6 +892,7 @@ public sealed partial class ReportWindow : Window
         public double Length { get; set; } = placement.Length;
         public double Width { get; set; } = placement.Width;
         public Rectangle Rect { get; set; } = null!;
+        public Rectangle? SelectionOutline { get; set; }
         public Rectangle HitRect { get; set; } = null!;
         public TextBlock Label { get; set; } = null!;
     }
