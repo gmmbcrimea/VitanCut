@@ -255,6 +255,7 @@ public sealed class AppState
         Database.Projects ??= [];
         Database.Preferences ??= new AppPreferences();
         Database.Preferences.InterfaceScale = InterfaceOptions.Scale(Database.Preferences.InterfaceScale);
+        Database.Preferences.BackgroundMotion = InterfaceOptions.BackgroundMotion(Database.Preferences.BackgroundMotion);
         Database.Preferences.AnimationSpeed = InterfaceOptions.Speed(Database.Preferences.AnimationSpeed);
         Database.Preferences.CursorRevealRadius = InterfaceOptions.Radius(Database.Preferences.CursorRevealRadius);
         Database.Preferences.CutFileNameFormat = InterfaceOptions.FileNameFormat(Database.Preferences.CutFileNameFormat);

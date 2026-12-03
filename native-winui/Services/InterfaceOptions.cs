@@ -5,6 +5,7 @@ namespace VitanCut.WinUI.Services;
 internal static class InterfaceOptions
 {
     internal static string Scale(string? scale) => scale is "compact" or "large" ? scale : "normal";
+    internal static string BackgroundMotion(string? mode) => mode is "waves" or "dust" or "circles" or "geometry" ? mode : "off";
     internal static double Speed(double speed) => speed is .25 or .5 or 2 ? speed : 1;
     internal static double Radius(double radius) => radius is .5 or 2 ? radius : 1;
     internal static TimeSpan Duration(TimeSpan duration, double speed) => TimeSpan.FromTicks((long)(duration.Ticks / Speed(speed)));
@@ -33,6 +34,7 @@ internal static class InterfaceOptions
         target.ReceiveHotfixes = source.ReceiveHotfixes;
         target.InterfaceScale = Scale(source.InterfaceScale);
         target.MoreTransparency = source.MoreTransparency;
+        target.BackgroundMotion = BackgroundMotion(source.BackgroundMotion);
         target.AnimationSpeed = Speed(source.AnimationSpeed);
         target.CursorRevealRadius = Radius(source.CursorRevealRadius);
         target.CutFileNameFormat = FileNameFormat(source.CutFileNameFormat);

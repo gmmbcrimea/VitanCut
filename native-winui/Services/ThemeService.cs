@@ -46,6 +46,7 @@ public static class ThemeService
             if (window.SystemBackdrop is not DesktopAcrylicBackdrop) window.SystemBackdrop = new DesktopAcrylicBackdrop();
         }
         else if (window.SystemBackdrop is not null) window.SystemBackdrop = null;
+        if (window is MainWindow main) main.ApplyBackgroundMotion(acrylic);
         if ((window is MainWindow || window is Views.StartupWindow) && root is Grid grid)
             grid.Background = acrylic ? new SolidColorBrush(Microsoft.UI.Colors.Transparent)
                 : new SolidColorBrush(((AcrylicBrush)Application.Current.Resources["GlassChromeBrush"]).FallbackColor);

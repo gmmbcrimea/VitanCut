@@ -37,6 +37,7 @@ public sealed class PreferencesService(AppState state)
 
     public void SetInterfaceScale(string scale) => Commit(() => Current.InterfaceScale = InterfaceOptions.Scale(scale));
     public void SetMoreTransparency(bool value) => Commit(() => Current.MoreTransparency = value);
+    public void SetBackgroundMotion(string value) => Commit(() => Current.BackgroundMotion = InterfaceOptions.BackgroundMotion(value));
     public void SetAnimationSpeed(double speed) => Commit(() => Current.AnimationSpeed = InterfaceOptions.Speed(speed));
     public void SetCursorRevealRadius(double radius) => Commit(() => Current.CursorRevealRadius = InterfaceOptions.Radius(radius));
     public void SetCutFileNameFormat(string format) => Commit(() => Current.CutFileNameFormat = InterfaceOptions.FileNameFormat(format));

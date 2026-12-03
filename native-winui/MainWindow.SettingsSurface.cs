@@ -70,6 +70,7 @@ public sealed partial class MainWindow
         _settingsSurface.InterfaceScaleSelector.SelectionChanged += InterfaceScaleChanged;
         _settingsSurface.AcrylicBackgroundSwitch.Toggled += AcrylicBackgroundToggled;
         _settingsSurface.MoreTransparencySwitch.Toggled += MoreTransparencyToggled;
+        _settingsSurface.BackgroundMotionBox.SelectionChanged += BackgroundMotionChanged;
         _settingsSurface.AnimationsSwitch.Toggled += AnimationsToggled;
         _settingsSurface.AnimationSpeedBox.SelectionChanged += AnimationSpeedChanged;
         _settingsSurface.CursorRevealSwitch.Toggled += CursorRevealToggled;

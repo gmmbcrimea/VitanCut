@@ -1605,6 +1605,8 @@ public sealed partial class MainWindow : Window
         _loadingSettings = true;
         _settingsPage.Load(App.Preferences.Current);
         LoadAppearanceOptions();
+        _settingsSurface.BackgroundMotionBox.SelectedItem = _settingsSurface.BackgroundMotionBox.Items.OfType<ComboBoxItem>()
+            .FirstOrDefault(item => item.Tag?.ToString() == App.Preferences.Current.BackgroundMotion);
         MetricPayrollCurrencyIcon.Glyph = UiText.CurrencySymbol(UiText.Language);
         MaterialPickerOrderBox.SelectedIndex = App.Preferences.Current.MaterialPickerOrder == "recent" ? 1 : 0;
         LanguageBox.SelectedItem = LanguageBox.Items.OfType<ComboBoxItem>()

@@ -1,4 +1,10 @@
 {
+  "Выкл.": "Aus",
+  "Анимация фона": "Hintergrundanimation",
+  "Волны": "Wellen",
+  "Пыль": "Staub",
+  "Кружки": "Kreise",
+  "Геометрия": "Geometrie",
   "Отмена действия": "Rückgängig",
   "Сначала сохраните или закройте открытые карточки.": "Speichern oder schließen Sie zuerst die geöffneten Editoren.",
   "Не удалось отменить действие": "Aktion konnte nicht rückgängig gemacht werden",

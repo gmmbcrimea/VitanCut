@@ -93,6 +93,13 @@
                       <ToggleSwitch x:Name="AcrylicBackgroundSwitch" Header="Прозрачность интерфейса" l10n:UiLocalization.Properties="Header" x:FieldModifier="internal" />
                       <ToggleSwitch x:Name="MoreTransparencySwitch" Grid.Column="1" Header="Больше прозрачности" l10n:UiLocalization.Properties="Header" x:FieldModifier="internal" />
                     </Grid>
+                    <ComboBox x:Name="BackgroundMotionBox" Header="Анимация фона" HorizontalAlignment="Stretch" x:FieldModifier="internal" l10n:UiLocalization.Properties="Header">
+                      <ComboBoxItem Content="Выкл." Tag="off" l10n:UiLocalization.Properties="Content"/>
+                      <ComboBoxItem Content="Волны" Tag="waves" l10n:UiLocalization.Properties="Content"/>
+                      <ComboBoxItem Content="Пыль" Tag="dust" l10n:UiLocalization.Properties="Content"/>
+                      <ComboBoxItem Content="Кружки" Tag="circles" l10n:UiLocalization.Properties="Content"/>
+                      <ComboBoxItem Content="Геометрия" Tag="geometry" l10n:UiLocalization.Properties="Content"/>
+                    </ComboBox>
                     <Grid ColumnSpacing="12">
                       <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />

@@ -88,6 +88,7 @@ public sealed class AppPreferences
     public bool CompactMode { get => InterfaceScale != "large"; set => InterfaceScale = value ? "normal" : "large"; }
     public string InterfaceScale { get; set; } = "normal";
     public bool MoreTransparency { get; set; }
+    public string BackgroundMotion { get; set; } = "off";
     public double AnimationSpeed { get; set; } = 1;
     public double CursorRevealRadius { get; set; } = 1;
     public string CutFileNameFormat { get; set; } = "project-date";
