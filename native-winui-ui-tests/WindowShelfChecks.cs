@@ -34,15 +34,27 @@ internal static class WindowShelfChecks
         Require(child.AppWindow.TitleBar.ButtonBackgroundColor?.A == 0 && child.AppWindow.TitleBar.ButtonInactiveBackgroundColor?.A == 0,
             "Native caption controls have no opaque background block");
         var windows = new OwnedWindowActivator(owner);
+        var openingWindows = new OwnedWindowActivator(owner, shelf.Track);
+        for (var index = 0; index < 8; index++)
+        {
+            var opening = new Window { Title = "Opening maximized editor " + index, Content = new Grid() };
+            opening.AppWindow.Resize(new Windows.Graphics.SizeInt32(980, 760));
+            openingWindows.Activate(opening, maximize: true);
+            await System.Threading.Tasks.Task.Delay(250);
+            var openingHandle = WindowNative.GetWindowHandle(opening);
+            Require(IsWindowVisible(openingHandle) && !IsIconic(openingHandle) && IsZoomed(openingHandle), "Maximized editor remains visible after first activation and shelf tracking: " + index);
+            opening.Close();
+        }
         windows.Activate(child);
         await System.Threading.Tasks.Task.Delay(150);
         if (foregroundAllowed)
         {
             Require(GetForegroundWindow() == WindowNative.GetWindowHandle(child), "Opening a child keeps the child in the foreground");
+            SendMessage(WindowNative.GetWindowHandle(owner), 0x21, UIntPtr.Zero, new IntPtr(0x02010001));
             owner.Activate();
             await System.Threading.Tasks.Task.Delay(150);
             Require(GetWindow(WindowNative.GetWindowHandle(child), 4) == IntPtr.Zero && GetForegroundWindow() == WindowNative.GetWindowHandle(owner),
-                "Activating the parent removes the child always-above constraint and raises the parent");
+                "Mouse activation of the parent removes the child always-above constraint and raises the parent");
             child.Activate();
             await System.Threading.Tasks.Task.Delay(150);
             Require(GetWindow(WindowNative.GetWindowHandle(child), 4) == WindowNative.GetWindowHandle(owner),

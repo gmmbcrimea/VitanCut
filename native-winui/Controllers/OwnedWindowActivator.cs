@@ -15,34 +15,41 @@ public sealed class OwnedWindowActivator
     private readonly HashSet<Window> _windows = [];
     private bool _changingOwnership;
     private int _activationDepth;
+    private readonly SubclassProc _ownerProc;
+    private const uint OwnerSubclassId = 0x56434F41;
     public bool HasOpenEditors => _windows.Any(window => window is Views.ProductWindow or Views.CreateProjectWindow);
+    internal IReadOnlyCollection<Window> OpenWindows => _windows.ToArray();
 
     public OwnedWindowActivator(Window owner, Action<Window>? opened = null)
     {
         _owner = owner;
         _opened = opened;
-        owner.Activated += OwnerActivated;
+        _ownerProc = OwnerWindowProc;
+        SetWindowSubclass(WindowNative.GetWindowHandle(owner), _ownerProc, OwnerSubclassId, IntPtr.Zero);
         owner.Closed += (_, _) =>
         {
-            owner.Activated -= OwnerActivated;
+            RemoveWindowSubclass(WindowNative.GetWindowHandle(owner), _ownerProc, OwnerSubclassId);
             foreach (var window in _windows.ToArray()) Untrack(window);
         };
     }
 
-    private void OwnerActivated(object sender, WindowActivatedEventArgs args)
+    private IntPtr OwnerWindowProc(IntPtr hwnd, uint message, UIntPtr wparam, IntPtr lparam, UIntPtr id, IntPtr data)
     {
-        if (args.WindowActivationState == WindowActivationState.Deactivated || _changingOwnership || _activationDepth > 0 ||
-            GetForegroundWindow() != WindowNative.GetWindowHandle(_owner)) return;
-        // An owned HWND is always above its owner, regardless of which one has focus.
+        // Only a new mouse activation expresses intent to raise the main window.
+        // Window.Activated can also arrive while an opening click is unwinding.
+        if (message == 0x21 && !_changingOwnership && _activationDepth == 0)
+        {
         _changingOwnership = true;
         try
         {
         foreach (var child in _windows)
             if (child is not Views.StartupWindow)
                 SetWindowLongPtr(WindowNative.GetWindowHandle(child), GwlHwndParent, IntPtr.Zero);
-        BringWindowToTop(WindowNative.GetWindowHandle(_owner));
+        BringWindowToTop(hwnd);
         }
         finally { _changingOwnership = false; }
+        }
+        return DefSubclassProc(hwnd, message, wparam, lparam);
     }
 
     private void ChildActivated(object sender, WindowActivatedEventArgs args)
@@ -68,7 +75,7 @@ public sealed class OwnedWindowActivator
         window.Closed -= ChildClosed;
     }
 
-    public void Activate(Window window)
+    public void Activate(Window window, bool maximize = false)
     {
         _activationDepth++;
         try
@@ -84,6 +91,9 @@ public sealed class OwnedWindowActivator
         ChildWindowChrome.Attach(window);
         _opened?.Invoke(window);
         window.Activate();
+        // Finalize the presenter only after ownership, chrome and the visible HWND are ready.
+        if (maximize && window.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
+            presenter.Maximize();
         BringWindowToTop(child);
         SetForegroundWindow(child);
         }
@@ -100,9 +110,9 @@ public sealed class OwnedWindowActivator
     private static extern bool BringWindowToTop(IntPtr hwnd);
 
     [DllImport("user32.dll")]
-    private static extern bool ShowWindow(IntPtr hwnd, int command);
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetForegroundWindow();
-    [DllImport("user32.dll")]
     private static extern IntPtr GetWindow(IntPtr hwnd, uint command);
+    private delegate IntPtr SubclassProc(IntPtr hwnd, uint message, UIntPtr wparam, IntPtr lparam, UIntPtr id, IntPtr data);
+    [DllImport("comctl32.dll")] private static extern bool SetWindowSubclass(IntPtr hwnd, SubclassProc proc, UIntPtr id, IntPtr data);
+    [DllImport("comctl32.dll")] private static extern bool RemoveWindowSubclass(IntPtr hwnd, SubclassProc proc, UIntPtr id);
+    [DllImport("comctl32.dll")] private static extern IntPtr DefSubclassProc(IntPtr hwnd, uint message, UIntPtr wparam, IntPtr lparam);
 }

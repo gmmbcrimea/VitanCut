@@ -71,7 +71,7 @@
             <ColumnDefinition Width="*" />
           </Grid.ColumnDefinitions>
 
-          <Border x:Name="ProductCard" Style="{StaticResource PaneSurfaceStyle}" Padding="16">
+          <Border x:Name="ProductCard" Style="{StaticResource PaneSurfaceStyle}" Background="{StaticResource ProductCardSurfaceBrush}" Padding="16">
             <StackPanel x:Name="ProductFieldsPanel" Spacing="14">
               <TextBlock Text="Карточка изделия" Style="{StaticResource CardTitleTextBlockStyle}"  l10n:UiLocalization.Properties="Text"/>
               <TextBox x:Name="ProductNameBox" Header="Название изделия" TextChanged="ProductFieldChanged"  l10n:UiLocalization.Properties="Header"/>
@@ -106,7 +106,15 @@
             </StackPanel>
           </Border>
 
-          <Expander x:Name="FixedSizesCard" Grid.Column="1" Header="Фото и фиксированные размеры" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+          <Border x:Name="FixedSizesSurface" Grid.Column="1" Style="{StaticResource PaneSurfaceStyle}" VerticalAlignment="Top">
+          <Expander x:Name="FixedSizesCard" Header="Фиксированные размеры" CornerRadius="8" Background="Transparent" BorderBrush="Transparent" BorderThickness="0" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+            <Expander.Resources>
+              <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="Transparent" />
+              <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="Transparent" />
+              <SolidColorBrush x:Key="ExpanderHeaderBorderPointerOverBrush" Color="Transparent" />
+              <SolidColorBrush x:Key="ExpanderHeaderBorderPressedBrush" Color="Transparent" />
+              <Thickness x:Key="ExpanderHeaderBorderThickness">0</Thickness>
+            </Expander.Resources>
             <StackPanel Spacing="12">
               <TextBlock Text="Фиксированные размеры" Style="{StaticResource CardTitleTextBlockStyle}"  l10n:UiLocalization.Properties="Text"/>
               <Grid x:Name="FixedSizesGrid" ColumnSpacing="12" RowSpacing="10">
@@ -116,6 +124,7 @@
               </Grid>
             </StackPanel>
           </Expander>
+          </Border>
         </Grid>
 
         <Border Style="{StaticResource PaneSurfaceStyle}" Padding="16">

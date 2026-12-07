@@ -200,12 +200,6 @@ public sealed partial class ProductWindow : Window
         _catalogEditor = catalogEditor;
 
         InitializeComponent();
-        var productFields = ProductFieldsPanel;
-        productFields.Children.Remove(PhotoActions);
-        productFields.Children.Remove(ProductImagePreview);
-        var extraFields = (Panel)FixedSizesCard.Content;
-        extraFields.Children.Insert(0, PhotoActions);
-        extraFields.Children.Insert(1, ProductImagePreview);
         ConfigureDetailReorderViewport();
         EditorClipboardKeys.Attach(Root, CopySelectedDetails, PasteCopiedDetails);
         DetailsRowsPanel.ContextRequested += (_, args) =>
@@ -278,7 +272,6 @@ public sealed partial class ProductWindow : Window
     {
         AppWindow.Resize(new SizeInt32(980, 760));
         SetWindowSubclass(WindowNative.GetWindowHandle(this), _minSizeSubclassProc, new UIntPtr(1), UIntPtr.Zero);
-        if (AppWindow.Presenter is OverlappedPresenter presenter) presenter.Maximize();
     }
 
     private void RootSizeChanged(object sender, SizeChangedEventArgs e)
@@ -293,8 +286,8 @@ public sealed partial class ProductWindow : Window
         var stacked = Root.ActualWidth > 0 && Root.ActualWidth < 980;
         ProductSectionsGrid.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
         ProductSectionsGrid.ColumnDefinitions[1].Width = stacked ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
-        Grid.SetColumn(FixedSizesCard, stacked ? 0 : 1);
-        Grid.SetRow(FixedSizesCard, stacked ? 1 : 0);
+        Grid.SetColumn(FixedSizesSurface, stacked ? 0 : 1);
+        Grid.SetRow(FixedSizesSurface, stacked ? 1 : 0);
     }
 
     private void BuildFixedSizeRows()

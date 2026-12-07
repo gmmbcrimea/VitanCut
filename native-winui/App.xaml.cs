@@ -120,6 +120,9 @@ public partial class App : Application
             _mainWindow = main;
             main.Activate();
             startup.Close();
+#if VITANCUT_PRODUCT_ACTIVATION_CHECKS
+            await main.CheckProductActivationAsync();
+#endif
 #if VITANCUT_BACKGROUND_CHECKS
             await main.CheckBackgroundMotionAsync();
 #endif

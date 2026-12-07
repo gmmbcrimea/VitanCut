@@ -32,6 +32,10 @@
         <GradientStop Color="#006CE0" Offset="0" />
         <GradientStop Color="#004BA0" Offset="1" />
       </LinearGradientBrush>
+      <LinearGradientBrush x:Key="ProductCardSurfaceBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#B3D3F5" Offset="0" />
+        <GradientStop Color="#F4F7FA" Offset="1" />
+      </LinearGradientBrush>
       <!-- Shared brushes are mutated, never replaced after native templates load. -->
       <SolidColorBrush x:Key="PageSurfaceBrush" Color="#D8CCD5DE" />
       <SolidColorBrush x:Key="PanelSurfaceBrush" Color="#F8FFFFFF" />

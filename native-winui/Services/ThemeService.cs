@@ -320,6 +320,17 @@ public static class ThemeService
         var color = option.Id == "system" ? systemSettings.GetColorValue(UIColorType.Accent)
             : Color.FromArgb(255, option.R, option.G, option.B);
         if (new AccessibilitySettings().HighContrast) color = systemSettings.GetColorValue(UIColorType.Foreground);
+        var cardSurface = (LinearGradientBrush)Application.Current.Resources["ProductCardSurfaceBrush"];
+        var paneSurface = (LinearGradientBrush)Application.Current.Resources["PaneGlassBrush"];
+        var cardBackground = paneSurface.GradientStops[1].Color;
+        // Tint the surface rather than using a solid accent behind ordinary field labels.
+        cardSurface.GradientStops[0].Color = new AccessibilitySettings().HighContrast
+            ? cardBackground
+            : Color.FromArgb(cardBackground.A,
+                (byte)(cardBackground.R * .7 + color.R * .3),
+                (byte)(cardBackground.G * .7 + color.G * .3),
+                (byte)(cardBackground.B * .7 + color.B * .3));
+        cardSurface.GradientStops[1].Color = cardBackground;
         var accentSurface = (LinearGradientBrush)Application.Current.Resources["AccentSurfaceBrush"];
         accentSurface.GradientStops[0].Color = color;
         accentSurface.GradientStops[1].Color = new AccessibilitySettings().HighContrast

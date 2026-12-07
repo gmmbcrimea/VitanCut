@@ -27,7 +27,8 @@ public sealed partial class ProductWindow
         await Task.Delay(100);
         FixedSizesCard.IsExpanded = true;
         await Task.Delay(100);
-        check(_fixedNameBoxes[0].Text == "Fixed test" && _fixedValueBoxes[0].Value == 123 && FixedSizesCard.Content is Panel panel && panel.Children.Contains(ProductImagePreview), "Collapsing photo and fixed sizes preserves controls and values");
+        check(_fixedNameBoxes[0].Text == "Fixed test" && _fixedValueBoxes[0].Value == 123, "Collapsing fixed sizes preserves values");
+        check(ProductFieldsPanel.Children.Contains(PhotoActions) && ProductFieldsPanel.Children.Contains(ProductImagePreview), "Photo controls remain in the product card");
         for (var i = 0; i < 120; i++) _sourceProduct.Details.Add(new Detail { Name = "Row " + i, LengthExpr = "100", WidthExpr = "200" });
         UpdateSummary(reconcileRows: true);
         ProductScrollViewer.UpdateLayout();

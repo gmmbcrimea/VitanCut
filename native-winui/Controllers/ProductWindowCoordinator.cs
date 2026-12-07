@@ -16,7 +16,7 @@ public sealed class ProductWindowCoordinator(OwnedWindowActivator windows, Proje
             projects.SaveProduct(project, isNew || product is null ? null : product, saved);
             onSaved();
         };
-        windows.Activate(window);
+        windows.Activate(window, maximize: true);
     }
 
     public void OpenCatalogProduct(string counterparty, Product? product, Action onSaved)
@@ -28,6 +28,6 @@ public sealed class ProductWindowCoordinator(OwnedWindowActivator windows, Proje
             catalog.SaveProduct(counterparty, isNew || product is null ? null : product, saved);
             onSaved();
         };
-        windows.Activate(window);
+        windows.Activate(window, maximize: true);
     }
 }
