@@ -276,6 +276,8 @@ public static class ThemeService
         SetBrush("SidebarSurfaceBrush", dark ? (effects ? "#E820262C" : "#20262C") : (effects ? "#E8E3EAF0" : "#E3EAF0"));
         SetBrush("SectionSurfaceBrush", dark ? (sectionsTransparent ? "#7020262C" : "#20262C") : (sectionsTransparent ? "#70EDF1F5" : "#EDF1F5"));
         SetBrush("SoftPanelBrush", dark ? (sectionsTransparent ? "#801C2227" : "#1C2227") : (sectionsTransparent ? "#80E5EBF0" : "#E5EBF0"));
+        // Floating pickers must mask the editor, even when ordinary sections are transparent.
+        SetBrush("FloatingSurfaceBrush", dark ? "#1C2227" : "#E5EBF0");
         SetBrush("PanelStrokeBrush", dark ? "#708EA0AF" : "#70808B96");
         SetBrush("AppTextBrush", dark ? "#F2F5F7" : "#172025");
         SetBrush("UiDangerBrush", dark ? "#FFB4AB" : "#B42318");
@@ -305,6 +307,7 @@ public static class ThemeService
         acrylic.AlwaysUseFallback = !transparent;
         if (contrast)
         {
+            SetColor("FloatingSurfaceBrush", background);
             foreach (var key in new[] { "PageSurfaceBrush", "PanelSurfaceBrush", "SidebarSurfaceBrush", "SectionSurfaceBrush", "SoftPanelBrush", "ButtonBackground", "ButtonBackgroundPointerOver", "ButtonBackgroundPressed", "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused" }) SetColor(key, background);
             foreach (var key in new[] { "AppTextBrush", "UiDangerBrush", "UiSuccessBrush", "UiWarningTextBrush", "PanelStrokeBrush", "MetricAreaBrush", "MetricMaterialBrush", "MetricPayrollBrush", "ButtonBorderBrush", "TextControlBorderBrush", "ButtonBorderBrushPointerOver", "TextControlBorderBrushPointerOver" }) SetColor(key, foreground);
             foreach (var stop in ((LinearGradientBrush)Application.Current.Resources["GlassEdgeBrush"]).GradientStops) stop.Color = foreground;

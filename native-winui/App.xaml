@@ -42,6 +42,7 @@
       <SolidColorBrush x:Key="SidebarSurfaceBrush" Color="#E8E3EAF0" />
       <SolidColorBrush x:Key="SectionSurfaceBrush" Color="#EDF1F5" />
       <SolidColorBrush x:Key="SoftPanelBrush" Color="#E5EBF0" />
+      <SolidColorBrush x:Key="FloatingSurfaceBrush" Color="#E5EBF0" />
       <SolidColorBrush x:Key="PanelStrokeBrush" Color="#70808B96" />
       <SolidColorBrush x:Key="AppTextBrush" Color="#172025" />
       <SolidColorBrush x:Key="AppAccentBrush" Color="#006CE0" />

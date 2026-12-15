@@ -25,10 +25,17 @@ public sealed partial class MainWindow
                 if (!ActivationIsVisible(hwnd) || ActivationIsIconic(hwnd) || !ActivationIsZoomed(hwnd))
                     throw new InvalidOperationException("Product editor hidden or minimized after opening: " + index);
                 log.Add("PASS: Project product opens visible and maximized with shelf tracking: " + index);
+                if (Environment.GetEnvironmentVariable("VITANCUT_ONLY_MATERIAL_SURFACE_CHECKS") == "1")
+                {
+                    await editor.CheckMaterialSurfaceAsync(log);
+                    editor.Close();
+                    return;
+                }
                 if (ActivationGetForegroundWindow() != hwnd) throw new InvalidOperationException("Main window stole foreground after editor opening");
                 log.Add("PASS: Product editor remains foreground after opening: " + index);
                 if (index == 0)
                 {
+                    await editor.CheckMaterialSurfaceAsync(log);
                     var root = (FrameworkElement)editor.Content;
                     var surface = (Microsoft.UI.Xaml.Controls.Border)root.FindName("FixedSizesSurface");
                     var card = (Microsoft.UI.Xaml.Controls.Border)root.FindName("ProductCard");

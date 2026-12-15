@@ -14,9 +14,29 @@ internal sealed class AmbientBackground : IDisposable
 {
     internal static readonly (string Id, string Label)[] Options =
         [("off", "Выкл."), ("waves", "Волны"), ("dust", "Пыль"),
-         ("circles", "Кружки"), ("geometry", "Геометрия")];
+         ("circles", "Кружки"), ("geometry", "Геометрия"), ("season", "Сезон")];
 
     public Canvas Surface { get; } = new() { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+    public Canvas Decorations { get; } = new() { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+    private SeasonalBackground? seasonal;
+    private string season = "";
+#if VITANCUT_SEASON_PREVIEW || VITANCUT_BACKGROUND_CHECKS
+    private int? previewMonth;
+    internal string DisplayedSeason => season;
+    internal bool CycleSeason(int direction)
+    {
+        if (mode != "season") return false;
+        previewMonth = ((previewMonth ?? DateTime.Now.Month) - 1 + 12 + direction * 3) % 12 + 1;
+        Apply(mode, lastAccent, lastDark, speed);
+        SeasonChanged?.Invoke();
+        return true;
+    }
+    private int Month => previewMonth ?? DateTime.Now.Month;
+#else
+    private int Month => DateTime.Now.Month;
+#endif
+    private Color lastAccent;
+    private bool lastDark;
     private readonly LinearGradientBrush gradient = new();
     private readonly RectangleGeometry bounds = new();
     private readonly Stopwatch time = new();
@@ -27,13 +47,21 @@ internal sealed class AmbientBackground : IDisposable
     private bool active = true;
     private bool disposed;
     internal bool IsRunning => timer?.IsRunning == true;
+    internal string CurrentMode => mode;
+    internal event Action? SeasonChanged;
+    internal SeasonalBackground? SeasonalScene => seasonal;
     private double speed = 1;
+    private double phaseSeconds;
+    private double fadeSeconds;
+    private double activity = 1;
+    private const double PauseResumeSeconds = 1;
+    internal double MotionRate => activity * activity * (3 - 2 * activity);
 
     internal void SetActive(bool value)
     {
         if (disposed) return;
+        if (active == value) return;
         active = value;
-        if (value) time.Start(); else time.Stop();
         Start();
     }
 
@@ -49,12 +77,14 @@ internal sealed class AmbientBackground : IDisposable
             Draw();
         };
         Surface.Loaded += (_, _) => Start();
-        Surface.Unloaded += (_, _) => timer?.Stop();
+        Surface.Unloaded += (_, _) => { timer?.Stop(); time.Stop(); };
     }
 
     public void Apply(string choice, Color accent, bool dark, double animationSpeed = 1)
     {
         if (disposed) return;
+        lastAccent = accent;
+        lastDark = dark;
         speed = animationSpeed;
         choice = Options.Any(option => option.Id == choice) ? choice : "off";
         animated = new UISettings().AnimationsEnabled;
@@ -62,38 +92,63 @@ internal sealed class AmbientBackground : IDisposable
         gradient.GradientStops.Add(new GradientStop { Color = Tint(accent, dark ? (byte)76 : (byte)62), Offset = 0 });
         gradient.GradientStops.Add(new GradientStop { Color = Tint(accent, 24), Offset = .55 });
         gradient.GradientStops.Add(new GradientStop { Color = Tint(accent, 0), Offset = 1 });
-        if (mode != choice)
+#if VITANCUT_SEASON_PREVIEW || VITANCUT_BACKGROUND_CHECKS
+        if (choice != "season") previewMonth = null;
+#endif
+        var currentSeason = Services.InterfaceOptions.SeasonForMonth(Month);
+        if (mode != choice || choice == "season" && season != currentSeason)
         {
             mode = choice;
             figures.Clear();
             Surface.Children.Clear();
-            time.Restart();
-            if (!active) time.Stop();
-            if (mode != "off") Build(accent);
+            Surface.Background = gradient;
+            seasonal?.Dispose();
+            seasonal = null;
+            season = currentSeason;
+            phaseSeconds = 0;
+            fadeSeconds = active ? 0 : .35;
+            activity = 0;
+            if (mode == "season")
+            {
+                seasonal = new SeasonalBackground(season, Surface, Decorations, dark);
+            }
+            else if (mode != "off") Build(accent);
         }
         else
         {
             foreach (var figure in figures) Paint(figure.Shape, accent);
         }
         Surface.Visibility = mode == "off" ? Visibility.Collapsed : Visibility.Visible;
+        Decorations.Visibility = mode == "season" && season == "winter" ? Visibility.Visible : Visibility.Collapsed;
+        seasonal?.SetTheme(dark);
         Start();
         Draw();
     }
 
     private void Start()
     {
-        if (disposed || !active || !Surface.IsLoaded || mode == "off" || !animated)
+        if (disposed || (!active && activity <= 0) || !Surface.IsLoaded || mode == "off" || !animated)
         {
             timer?.Stop();
+            time.Stop();
             return;
         }
         if (timer is null)
         {
             timer = Surface.DispatcherQueue.CreateTimer();
             timer.Interval = TimeSpan.FromMilliseconds(33);
-            timer.Tick += (_, _) => Draw();
+            timer.Tick += (_, _) =>
+            {
+                var elapsed = Math.Min(.1, time.Elapsed.TotalSeconds);
+                time.Restart();
+                activity = Math.Clamp(activity + (active ? 1 : -1) * elapsed / PauseResumeSeconds, 0, 1);
+                phaseSeconds += elapsed * speed * MotionRate;
+                fadeSeconds += elapsed;
+                Draw();
+                if (!active && activity <= 0) { timer.Stop(); time.Stop(); }
+            };
         }
-        timer.Start();
+        if (!timer.IsRunning) { time.Restart(); timer.Start(); }
     }
 
     private void Build(Color accent)
@@ -129,11 +184,23 @@ internal sealed class AmbientBackground : IDisposable
     private void Draw()
     {
         if (disposed) return;
+        if (mode == "season" && season != Services.InterfaceOptions.SeasonForMonth(Month))
+        {
+            Apply("season", lastAccent, lastDark, speed);
+            SeasonChanged?.Invoke();
+            return;
+        }
         var width = Surface.ActualWidth;
         var height = Surface.ActualHeight;
         if (mode == "off" || width <= 0 || height <= 0) return;
-        var seconds = animated ? time.Elapsed.TotalSeconds * speed : 0;
-        Surface.Opacity = animated ? Math.Min(1, seconds / .55) : 1;
+        var seconds = animated ? phaseSeconds : 0;
+        Surface.Opacity = animated ? Math.Min(1, fadeSeconds / .35) : 1;
+        Decorations.Opacity = Surface.Opacity;
+        if (seasonal is not null)
+        {
+            seasonal.Draw(seconds, width, height, active ? DateTime.Now.TimeOfDay : null);
+            return;
+        }
         gradient.StartPoint = new Point(.12 + .1 * Math.Sin(seconds * .3), 0);
         gradient.EndPoint = new Point(.83, 1);
         for (var index = 0; index < figures.Count; index++)
@@ -170,5 +237,5 @@ internal sealed class AmbientBackground : IDisposable
 
     private static Color Tint(Color color, byte alpha) => Color.FromArgb(alpha, color.R, color.G, color.B);
 
-    public void Dispose() { disposed = true; timer?.Stop(); time.Stop(); }
+    public void Dispose() { disposed = true; timer?.Stop(); time.Stop(); seasonal?.Dispose(); }
 }

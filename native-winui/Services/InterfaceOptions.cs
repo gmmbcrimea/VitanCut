@@ -5,7 +5,8 @@ namespace VitanCut.WinUI.Services;
 internal static class InterfaceOptions
 {
     internal static string Scale(string? scale) => scale is "compact" or "large" ? scale : "normal";
-    internal static string BackgroundMotion(string? mode) => mode is "waves" or "dust" or "circles" or "geometry" ? mode : "off";
+    internal static string BackgroundMotion(string? mode) => mode is "waves" or "dust" or "circles" or "geometry" or "season" ? mode : "off";
+    internal static string SeasonForMonth(int month) => month switch { >= 3 and <= 5 => "spring", >= 6 and <= 8 => "summer", >= 9 and <= 11 => "autumn", _ => "winter" };
     internal static double Speed(double speed) => speed is .25 or .5 or 2 ? speed : 1;
     internal static double Radius(double radius) => radius is .5 or 2 ? radius : 1;
     internal static TimeSpan Duration(TimeSpan duration, double speed) => TimeSpan.FromTicks((long)(duration.Ticks / Speed(speed)));

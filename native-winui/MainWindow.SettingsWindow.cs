@@ -34,14 +34,16 @@ public sealed partial class MainWindow
             new("database", "База данных", Symbol.Save, Detach(DatabasePanel)),
             new("cloud", "Облачная база Cutlist", Symbol.World, Detach(CloudCard))
         };
-        var window = new SettingsWindow(this, sections, () => _settingsPage.CommitCutLayout(App.Preferences), UndoApplicationAction);
+        var window = new SettingsWindow(this, sections, UndoApplicationAction);
         _settingsWindow = window;
-        EventHandler changed = (_, _) => window.RefreshAppearance();
+        EventHandler changed = (_, _) => { App.Preferences.Apply(this); window.RefreshAppearance(); };
+        window.Activated += (_, _) => QueueBackgroundActivity();
         App.Preferences.Changed += changed;
         window.Closed += (_, _) =>
         {
             App.Preferences.Changed -= changed;
             _settingsWindow = null;
+            QueueBackgroundActivity();
         };
         _childWindows.Activate(window);
         return Task.CompletedTask;

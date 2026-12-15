@@ -84,9 +84,6 @@ public sealed class SettingsPageController
             page.Transitions = new TransitionCollection();
     }
 
-    public void CommitCutLayout(PreferencesService preferences) =>
-        preferences.SetCutLayoutOptions(NumberBoxInput.Read(_cutTrim), NumberBoxInput.Read(_cutGap));
-
     public void ShowSection(string tag)
     {
         _appearance.Visibility = tag == "appearance" ? Visibility.Visible : Visibility.Collapsed;

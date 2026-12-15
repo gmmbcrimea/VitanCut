@@ -1,4 +1,6 @@
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml;
+using System.Globalization;
 using VitanCut.WinUI.Controls;
 
 namespace VitanCut.WinUI;
@@ -7,7 +9,6 @@ public sealed partial class MainWindow
 {
     private readonly SettingsSurface _settingsSurface = new();
     private Grid SettingsPage => _settingsSurface.SettingsPage;
-    private Button SettingsEvent0 => _settingsSurface.SettingsEvent0;
     private Grid SettingsColumnsHost => _settingsSurface.SettingsColumnsHost;
     private StackPanel SettingsLeftColumn => _settingsSurface.SettingsLeftColumn;
     private Border ProductSettingsPanel => _settingsSurface.ProductSettingsPanel;
@@ -62,7 +63,6 @@ public sealed partial class MainWindow
 
     private void BindSettingsSurface()
     {
-        _settingsSurface.SettingsEvent0.Click += SettingsSaveClick;
         _settingsSurface.MaterialPickerOrderBox.SelectionChanged += MaterialPickerOrderChanged;
         _settingsSurface.LanguageBox.SelectionChanged += LanguageChanged;
         _settingsSurface.ThemeSelector.SelectionChanged += ThemeChanged;
@@ -79,6 +79,17 @@ public sealed partial class MainWindow
         _settingsSurface.CutFileNameFormatBox.SelectionChanged += CutFileNameFormatChanged;
         _settingsSurface.CutTrimBox.ValueChanged += CutLayoutOptionsChanged;
         _settingsSurface.CutGapBox.ValueChanged += CutLayoutOptionsChanged;
+        void SaveCutText(DependencyObject sender, DependencyProperty property)
+        {
+            if (_loadingSettings) return;
+            if (double.TryParse(CutTrimBox.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var trim) &&
+                double.TryParse(CutGapBox.Text, NumberStyles.Float, CultureInfo.CurrentCulture, out var gap) &&
+                double.IsFinite(trim) && double.IsFinite(gap) && trim >= 0 && gap >= 0 &&
+                (trim != App.Preferences.Current.CutTrim || gap != App.Preferences.Current.CutGap))
+                App.Preferences.SetCutLayoutOptions(trim, gap);
+        }
+        CutTrimBox.RegisterPropertyChangedCallback(NumberBox.TextProperty, SaveCutText);
+        CutGapBox.RegisterPropertyChangedCallback(NumberBox.TextProperty, SaveCutText);
         _settingsSurface.SettingsEvent1.Click += CutColorClick;
         _settingsSurface.SettingsEvent2.Click += CutColorClick;
         _settingsSurface.SettingsEvent3.Click += CutColorClick;

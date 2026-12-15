@@ -9,17 +9,38 @@ namespace VitanCut.WinUI;
 public sealed partial class MainWindow
 {
     private AmbientBackground? _ambientBackground;
+    private bool _mainBackgroundActive = true;
+    private void QueueBackgroundActivity() => DispatcherQueue.TryEnqueue(() =>
+        _ambientBackground?.SetActive(_mainBackgroundActive || _settingsWindow?.IsActive == true));
 
     internal void ApplyBackgroundMotion(bool acrylic)
     {
         if (_ambientBackground is null)
         {
             _ambientBackground = new AmbientBackground();
+            _ambientBackground.SeasonChanged += ApplyMainAccent;
+#if VITANCUT_SEASON_PREVIEW || VITANCUT_BACKGROUND_CHECKS
+            if (App.Paths.IsDevelopment)
+            {
+                Root.PreviewKeyDown += (_, args) =>
+                {
+                    if (args.Key is not (Windows.System.VirtualKey.F5 or Windows.System.VirtualKey.F6) || args.KeyStatus.WasKeyDown) return;
+                    args.Handled = _ambientBackground.CycleSeason(args.Key == Windows.System.VirtualKey.F5 ? -1 : 1);
+                };
+            }
+#endif
             Grid.SetRowSpan(_ambientBackground.Surface, Math.Max(1, Root.RowDefinitions.Count));
             Grid.SetColumnSpan(_ambientBackground.Surface, Math.Max(1, Root.ColumnDefinitions.Count));
             // Draw behind all content. Opaque section brushes naturally mask this layer.
             Root.Children.Insert(0, _ambientBackground.Surface);
-            Activated += (_, args) => _ambientBackground.SetActive(args.WindowActivationState != WindowActivationState.Deactivated);
+            Grid.SetRowSpan(_ambientBackground.Decorations, Math.Max(1, Root.RowDefinitions.Count));
+            Grid.SetColumnSpan(_ambientBackground.Decorations, Math.Max(1, Root.ColumnDefinitions.Count));
+            Root.Children.Add(_ambientBackground.Decorations);
+            Activated += (_, args) =>
+            {
+                _mainBackgroundActive = args.WindowActivationState != WindowActivationState.Deactivated;
+                QueueBackgroundActivity();
+            };
             Closed += (_, _) => _ambientBackground.Dispose();
         }
         var preferences = App.Preferences.Current;
@@ -27,11 +48,77 @@ public sealed partial class MainWindow
         var accent = ((SolidColorBrush)Application.Current.Resources["AppAccentBrush"]).Color;
         _ambientBackground.Apply(allowed ? preferences.BackgroundMotion : "off", accent, Root.ActualTheme == ElementTheme.Dark,
             Services.InterfaceOptions.Speed(preferences.AnimationSpeed));
+        ApplyMainAccent();
+    }
+
+    internal SolidColorBrush MainAccent => (SolidColorBrush)Root.Resources["MainAccent"];
+    private bool _seasonAccent;
+    private Style MainActionStyle => (Style)(_seasonAccent ? Root.Resources["MainAccentButtonStyle"] : Application.Current.Resources["AccentButtonStyle"]);
+
+    private void ApplyMainAccent()
+    {
+        var spring = _ambientBackground?.SeasonalScene?.Meadow != null;
+        _seasonAccent = spring || _ambientBackground?.Decorations.Visibility == Visibility.Visible;
+        var app = Application.Current.Resources;
+        var accent = spring ? Windows.UI.Color.FromArgb(255, 104, 217, 115)
+            : _seasonAccent ? Microsoft.UI.Colors.White : ((SolidColorBrush)app["AppAccentBrush"]).Color;
+        MainAccent.Color = accent;
+        var contrast = !_seasonAccent ? null : new SolidColorBrush(Root.ActualTheme == ElementTheme.Dark
+            ? Windows.UI.Color.FromArgb(158, 19, 30, 42) : Windows.UI.Color.FromArgb(165, 250, 252, 255));
+        BrandStrip.Background = MainTabs.Background = contrast;
+        BrandStrip.Padding = _seasonAccent ? new Thickness(6, 2, 6, 2) : new Thickness(0);
+        if (_seasonAccent) SettingsTabButton.Background = contrast;
+        else SettingsTabButton.ClearValue(Control.BackgroundProperty);
+        ((SolidColorBrush)Root.Resources["MainOnAccent"]).Color = _seasonAccent ? Microsoft.UI.Colors.Black : ((SolidColorBrush)app["AppOnAccentBrush"]).Color;
+        ((SolidColorBrush)Root.Resources["ListViewItemSelectionIndicatorBrush"]).Color = accent;
+        ((SolidColorBrush)Root.Resources["ListViewItemBackgroundSelected"]).Color = Windows.UI.Color.FromArgb(38, accent.R, accent.G, accent.B);
+        MetricTotalCard.Background = (Brush)(_seasonAccent ? Root.Resources["MainAccent"] : app["AccentSurfaceBrush"]);
+        foreach (var button in new[] { ProjectAddProductButton, ProjectCutButton })
+            if (button.Style == (Style)app["AccentButtonStyle"] || button.Style == (Style)Root.Resources["MainAccentButtonStyle"])
+                button.Style = MainActionStyle;
+        ApplyNavigationAccent();
+        AccentSelector.IsEnabled = !_seasonAccent;
+        _settingsSurface.SeasonAccentLock.Visibility = _seasonAccent ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void ApplyNavigationAccent()
+    {
+        foreach (var button in new[] { ProjectsTabButton, CustomersTabButton, MaterialsTabButton, CatalogTabButton })
+        {
+            var seasonSelected = _seasonAccent && button.Style == (Style)Application.Current.Resources["AccentTopNavButtonStyle"];
+            button.RequestedTheme = seasonSelected ? ElementTheme.Light : ElementTheme.Default;
+            if (seasonSelected)
+            {
+                button.Background = MainAccent;
+                button.Foreground = (Brush)Root.Resources["MainOnAccent"];
+            }
+            else
+            {
+                button.ClearValue(Control.BackgroundProperty);
+                button.ClearValue(Control.ForegroundProperty);
+            }
+
+            // WinUI's presenter may override inherited foreground during a state change.
+            if (button.Content is not StackPanel content) continue;
+            foreach (var child in content.Children)
+            {
+                var property = child switch
+                {
+                    SymbolIcon => IconElement.ForegroundProperty,
+                    TextBlock => TextBlock.ForegroundProperty,
+                    _ => null
+                };
+                if (property is null) continue;
+                if (seasonSelected) child.SetValue(property, button.Foreground);
+                else child.ClearValue(property);
+            }
+        }
     }
 
     private void BackgroundMotionChanged(object sender, SelectionChangedEventArgs args)
     {
         if (_loadingSettings || _settingsSurface.BackgroundMotionBox.SelectedItem is not ComboBoxItem item) return;
         App.Preferences.SetBackgroundMotion(item.Tag?.ToString() ?? "off");
+        App.Preferences.Apply(this);
     }
 }

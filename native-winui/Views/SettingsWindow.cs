@@ -28,7 +28,7 @@ public sealed class SettingsWindow : Window
             if (_sections[index].Id == id) { _navigation.SelectedIndex = index; return; }
     }
 
-    public SettingsWindow(Window owner, IReadOnlyList<Section> sections, Action save, Func<bool> undo)
+    public SettingsWindow(Window owner, IReadOnlyList<Section> sections, Func<bool> undo)
     {
         Title = UiText.Get("Настройки");
         UndoKeys.Attach(_root, undo);
@@ -47,13 +47,6 @@ public sealed class SettingsWindow : Window
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.Children.Add(_heading);
-        var commit = new Button { Content = new FontIcon { Glyph = "\uE74E", FontFamily = new FontFamily("Segoe Fluent Icons") },
-            Width = 36, Height = 36, MinWidth = 0, Padding = new Thickness(6), VerticalAlignment = VerticalAlignment.Center };
-        ToolTipService.SetToolTip(commit, UiText.Get("Сохранить"));
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(commit, UiText.Get("Сохранить"));
-        commit.Click += (_, _) => save();
-        Grid.SetColumn(commit, 1);
-        header.Children.Add(commit);
         Grid.SetColumn(header, 1);
         _root.Children.Add(header);
         _detailSurface.Style = (Style)Application.Current.Resources["SettingsSectionStyle"];
@@ -91,7 +84,6 @@ public sealed class SettingsWindow : Window
         AppWindow.Closing += (_, _) =>
         {
             _closing = true;
-            save();
             _scroll.Content = null;
         };
         Closed += (_, _) => { _closing = true; _scroll.Content = null; };

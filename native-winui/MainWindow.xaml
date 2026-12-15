@@ -13,6 +13,14 @@
 
   <Grid x:Name="Root" Background="{StaticResource GlassChromeBrush}">
     <Grid.Resources>
+      <SolidColorBrush x:Key="MainAccent" Color="White"/>
+      <SolidColorBrush x:Key="MainOnAccent" Color="Black"/>
+      <SolidColorBrush x:Key="ListViewItemSelectionIndicatorBrush" Color="White"/>
+      <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#26FFFFFF"/>
+      <Style x:Key="MainAccentButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
+        <Setter Property="Background" Value="{StaticResource MainAccent}"/>
+        <Setter Property="Foreground" Value="{StaticResource MainOnAccent}"/>
+      </Style>
       <DataTemplate x:Key="MaterialChoiceTemplate">
         <TextBlock Text="{Binding Material.Name}" Padding="8,6" TextTrimming="CharacterEllipsis" />
       </DataTemplate>
@@ -35,7 +43,7 @@
         <ColumnDefinition Width="260" />
         <ColumnDefinition Width="*" />
       </Grid.ColumnDefinitions>
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center"><TextBlock Text="VITAN-CUT" FontWeight="Bold"/><TextBlock Text="Расчёт мебели" Opacity="0.65" l10n:UiLocalization.Properties="Text"/></StackPanel>
+      <StackPanel x:Name="BrandStrip" Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Left" CornerRadius="5"><TextBlock x:Name="BrandTitle" Text="VITAN-CUT" FontWeight="Bold"/><TextBlock x:Name="BrandSubtitle" Text="Расчёт мебели" Opacity="0.65" l10n:UiLocalization.Properties="Text"/></StackPanel>
       <Grid x:Name="TitleDragRegion" Grid.Column="2" />
     </Grid>
 
@@ -48,7 +56,7 @@
           <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <Image Width="80" Height="64" Source="Assets/logo.png" Stretch="Uniform" />
-        <StackPanel Grid.Row="1" Spacing="10">
+        <StackPanel x:Name="MainTabs" Grid.Row="1" Spacing="10" CornerRadius="8">
           <Button x:Name="ProjectsTabButton" Content="Проекты" Tag="projects" Click="TopTabClick" Style="{StaticResource TopNavButtonStyle}"  l10n:UiLocalization.Properties="Content"/>
           <Button x:Name="CustomersTabButton" Content="Каталог" Tag="customers" Click="TopTabClick" Style="{StaticResource TopNavButtonStyle}"  l10n:UiLocalization.Properties="Content"/>
           <Button x:Name="MaterialsTabButton" Content="Материалы" Tag="materials" Click="TopTabClick" Style="{StaticResource TopNavButtonStyle}"  l10n:UiLocalization.Properties="Content"/>
@@ -154,7 +162,7 @@
             <Button Grid.Row="3"
                     Content="Создать проект"
                     Click="AddProjectClick"
-                    Style="{StaticResource AccentButtonStyle}"
+                    Style="{StaticResource MainAccentButtonStyle}"
                     HorizontalAlignment="Stretch"  l10n:UiLocalization.Properties="Content"/>
           </Grid>
         </Border>
@@ -203,7 +211,7 @@
                     <Button Content="Сводная таблица" Click="CreateMaterialSummaryClick" l10n:UiLocalization.Properties="Content"/>
                     <Button x:Name="ProjectCutButton" Content="Создать карту кроя"
                             Click="CreateCutMapClick"
-                            Style="{StaticResource AccentButtonStyle}"  l10n:UiLocalization.Properties="Content"/>
+                            Style="{StaticResource MainAccentButtonStyle}"  l10n:UiLocalization.Properties="Content"/>
                   </StackPanel>
                 </Grid>
 
@@ -243,9 +251,9 @@
                   </Border>
                   <Border x:Name="MetricTotalCard" Grid.Column="3" Style="{StaticResource MetricSurfaceStyle}" Padding="14" Background="{StaticResource AccentSurfaceBrush}" BorderBrush="{StaticResource AccentEdgeBrush}" BorderThickness="1">
                     <StackPanel>
-                      <Grid ColumnSpacing="8" MinHeight="32"><Grid.ColumnDefinitions><ColumnDefinition Width="20"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><SymbolIcon Symbol="Calculator" Foreground="{StaticResource AppOnAccentBrush}"/><TextBlock Grid.Column="1" Text="Общая стоимость" Foreground="{StaticResource AppOnAccentBrush}" TextWrapping="Wrap" VerticalAlignment="Center"  l10n:UiLocalization.Properties="Text"/></Grid>
-                      <TextBlock x:Name="MetricTotalText" Foreground="{StaticResource AppOnAccentBrush}" FontSize="26" FontWeight="SemiBold" />
-                      <TextBlock Text="руб." Foreground="{StaticResource AppOnAccentBrush}"  l10n:UiLocalization.Properties="Text"/>
+                      <Grid ColumnSpacing="8" MinHeight="32"><Grid.ColumnDefinitions><ColumnDefinition Width="20"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><SymbolIcon Symbol="Calculator" Foreground="{StaticResource MainOnAccent}"/><TextBlock Grid.Column="1" Text="Общая стоимость" Foreground="{StaticResource MainOnAccent}" TextWrapping="Wrap" VerticalAlignment="Center"  l10n:UiLocalization.Properties="Text"/></Grid>
+                      <TextBlock x:Name="MetricTotalText" Foreground="{StaticResource MainOnAccent}" FontSize="26" FontWeight="SemiBold" />
+                      <TextBlock Text="руб." Foreground="{StaticResource MainOnAccent}"  l10n:UiLocalization.Properties="Text"/>
                     </StackPanel>
                   </Border>
                 </Grid>
@@ -422,10 +430,10 @@
               </ListView>
             </Border>
             <StackPanel x:Name="CatalogCustomerActions" Grid.Row="2" Orientation="Horizontal" Spacing="8">
-              <Button Content="Добавить" Click="AddCustomerClick" Style="{StaticResource AccentButtonStyle}"  l10n:UiLocalization.Properties="Content"/>
+              <Button Content="Добавить" Click="AddCustomerClick" Style="{StaticResource MainAccentButtonStyle}"  l10n:UiLocalization.Properties="Content"/>
               <Button Content="Удалить" Click="DeleteCustomerClick"  l10n:UiLocalization.Properties="Content"/>
             </StackPanel>
-            <Button x:Name="CreateCatalogGroupButton" Grid.Row="2" Content="Создать группу" Click="CreateCatalogGroupClick" Visibility="Collapsed" Style="{StaticResource AccentButtonStyle}" l10n:UiLocalization.Properties="Content"/>
+            <Button x:Name="CreateCatalogGroupButton" Grid.Row="2" Content="Создать группу" Click="CreateCatalogGroupClick" Visibility="Collapsed" Style="{StaticResource MainAccentButtonStyle}" l10n:UiLocalization.Properties="Content"/>
           </Grid>
         </Border>
         <Border x:Name="CatalogProductsPane" Grid.Row="1" Grid.Column="1" Style="{StaticResource PaneSurfaceStyle}">
@@ -440,7 +448,7 @@
                 <controls:CounterpartyLabel x:Name="CustomerProjectsTitle" Text="Изделия заказчика" FontSize="24" MaxLines="1" l10n:UiLocalization.Properties="Text"/>
                 <TextBlock x:Name="CustomerProjectsSubtitle" Text="Выберите заказчика слева." Style="{StaticResource MutedTextBlockStyle}" TextWrapping="Wrap"  l10n:UiLocalization.Properties="Text"/>
               </StackPanel>
-              <Button x:Name="AddCatalogProductButton" Grid.Column="1" VerticalAlignment="Top" Click="AddCatalogProductClick" Style="{StaticResource AccentButtonStyle}" AutomationProperties.Name="Добавить изделие в каталог" l10n:UiLocalization.Properties="AutomationProperties.Name">
+              <Button x:Name="AddCatalogProductButton" Grid.Column="1" VerticalAlignment="Top" Click="AddCatalogProductClick" Style="{StaticResource MainAccentButtonStyle}" AutomationProperties.Name="Добавить изделие в каталог" l10n:UiLocalization.Properties="AutomationProperties.Name">
                 <StackPanel Orientation="Horizontal" Spacing="8"><SymbolIcon Symbol="Add"/><TextBlock Text="Добавить изделие" l10n:UiLocalization.Properties="Text"/></StackPanel>
               </Button>
             </Grid>
@@ -582,7 +590,7 @@
           <Button Grid.Row="2"
                   Content="Добавить материал"
                   Click="AddMaterialClick"
-                  Style="{StaticResource AccentButtonStyle}"
+                  Style="{StaticResource MainAccentButtonStyle}"
                   HorizontalAlignment="Stretch"  l10n:UiLocalization.Properties="Content"/>
           </Grid>
         </Border>

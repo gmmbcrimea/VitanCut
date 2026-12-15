@@ -18,7 +18,13 @@ public static class AccentPalette
         new AccentOption("amber", "Янтарный", 245, 197, 66)
     });
 
-    public static AccentOption Find(string? id) => Options.FirstOrDefault(x => x.Id == id) ?? Options[0];
+    public static AccentOption Find(string? id)
+    {
+        if (id is { Length: 7 } && id[0] == '#' && uint.TryParse(id.AsSpan(1), System.Globalization.NumberStyles.HexNumber,
+                System.Globalization.CultureInfo.InvariantCulture, out var rgb))
+            return new AccentOption(id.ToUpperInvariant(), "Свой цвет", (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+        return Options.FirstOrDefault(x => x.Id == id) ?? Options[0];
+    }
 
     public static bool UseLightForeground(byte r, byte g, byte b) =>
         ForegroundContrast(r, g, b, true) >= ForegroundContrast(r, g, b, false);

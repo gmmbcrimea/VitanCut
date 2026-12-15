@@ -46,7 +46,7 @@ public sealed partial class MainWindow
         }
         _materialDropHighlight = target;
         if (target is null) return;
-        var accent = (SolidColorBrush)Application.Current.Resources["AppAccentBrush"];
+        var accent = MainAccent;
         target.BorderBrush = accent;
         var tint = accent.Color;
         tint.A = 60;

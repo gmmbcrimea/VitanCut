@@ -53,7 +53,7 @@ public sealed partial class ProductWindow
         var surface = new Border
         {
             Child = pane, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
-            Background = (Brush)Application.Current.Resources["SoftPanelBrush"],
+            Background = (Brush)Application.Current.Resources["FloatingSurfaceBrush"],
             BorderBrush = (Brush)Application.Current.Resources["PanelStrokeBrush"],
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top
         };

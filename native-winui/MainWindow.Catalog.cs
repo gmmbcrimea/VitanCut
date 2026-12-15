@@ -32,7 +32,7 @@ public sealed partial class MainWindow
         if (surface is null) return;
         foreach (var property in new[] { Border.BorderBrushProperty, Border.BackgroundProperty })
             _catalogDropOriginalValues[property] = surface.ReadLocalValue(property);
-        var accent = (SolidColorBrush)Application.Current.Resources["AppAccentBrush"];
+        var accent = MainAccent;
         surface.BorderBrush = accent;
         var color = accent.Color;
         color.A = 80;

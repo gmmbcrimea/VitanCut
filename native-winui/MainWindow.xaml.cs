@@ -668,6 +668,7 @@ public sealed partial class MainWindow : Window
         if (tab == "settings") { QueueBackgroundOperation(OpenSettingsWindowAsync, "Настройки"); return; }
         var returningToProject = tab == "projects" && ProjectsPage.Visibility != Visibility.Visible;
         _navigation.Show(tab, App.Preferences.Current.AnimationsEnabled);
+        ApplyNavigationAccent();
         if (tab != "projects") _priceCheckedProjectId = null;
         else if (returningToProject && SelectedProject is { } project)
         {
@@ -878,8 +879,8 @@ public sealed partial class MainWindow : Window
         _projectPage.Render(SelectedProject, PayrollLabel);
         var emptyProject = SelectedProject is { Products.Count: 0 };
         var cuttable = SelectedProject is { } currentProject && CuttingService.HasCuttableParts(App.State, currentProject);
-        ProjectAddProductButton.Style = (Style)Application.Current.Resources[emptyProject ? "AccentButtonStyle" : "UiButtonStyle"];
-        ProjectCutButton.Style = (Style)Application.Current.Resources[cuttable ? "AccentButtonStyle" : "UiButtonStyle"];
+        ProjectAddProductButton.Style = (Style)(emptyProject ? MainActionStyle : Application.Current.Resources["UiButtonStyle"]);
+        ProjectCutButton.Style = (Style)(cuttable ? MainActionStyle : Application.Current.Resources["UiButtonStyle"]);
         _loadingProjects = false;
         UpdateResponsiveLayout();
         QueueProjectWorkListLayout();
@@ -1201,12 +1202,6 @@ public sealed partial class MainWindow : Window
                     list.SelectedItems.Add(choice);
         }
         finally { _loadingMaterials = false; }
-    }
-
-    private void SettingsSaveClick(object sender, RoutedEventArgs e)
-    {
-        _settingsPage.CommitCutLayout(App.Preferences);
-        ShowSuccess(UiText.Get("Настройки сохранены"));
     }
 
     private void ShowSuccess(string message)
@@ -1650,6 +1645,7 @@ public sealed partial class MainWindow : Window
     private void AccentChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loadingSettings || AccentSelector.SelectedItem is not RadioButton item) return;
+        if (Equals(item.Tag, "custom")) return;
         App.Preferences.SetAccent(item.Tag?.ToString() ?? "system");
         App.Preferences.Apply(this);
         ApplyTitleBarForeground();

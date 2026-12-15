@@ -9,7 +9,6 @@
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock Text="Настройки" FontSize="30" FontWeight="SemiBold" VerticalAlignment="Center" l10n:UiLocalization.Properties="Text" />
-            <Button Grid.Column="1" Content="Сохранить" Style="{StaticResource AccentButtonStyle}" MinWidth="164" l10n:UiLocalization.Properties="Content" x:Name="SettingsEvent0" x:FieldModifier="internal" />
           </Grid>
           <Grid x:Name="SettingsColumnsHost" ColumnSpacing="16" RowSpacing="16" x:FieldModifier="internal">
             <Grid.ColumnDefinitions>
@@ -63,7 +62,11 @@
                     </StackPanel>
                     <StackPanel Spacing="4">
                       <TextBlock Text="Акцентный цвет" l10n:UiLocalization.Properties="Text" />
-                      <RadioButtons x:Name="AccentSelector" MaxColumns="10" AutomationProperties.Name="Акцентный цвет" l10n:UiLocalization.Properties="AutomationProperties.Name" x:FieldModifier="internal" />
+                      <Grid>
+                        <RadioButtons x:Name="AccentSelector" MaxColumns="11" AutomationProperties.Name="Акцентный цвет" l10n:UiLocalization.Properties="AutomationProperties.Name" x:FieldModifier="internal" />
+                        <Border x:Name="SeasonAccentLock" x:FieldModifier="internal" Background="Transparent" Visibility="Collapsed"
+                                l10n:UiLocalization.Properties="ToolTipService.ToolTip" ToolTipService.ToolTip="Выбор акцента заблокирован темой «Сезон»" />
+                      </Grid>
                     </StackPanel>
                     <StackPanel Spacing="4">
                       <TextBlock Text="Масштаб" l10n:UiLocalization.Properties="Text" />
@@ -99,6 +102,7 @@
                       <ComboBoxItem Content="Пыль" Tag="dust" l10n:UiLocalization.Properties="Content"/>
                       <ComboBoxItem Content="Кружки" Tag="circles" l10n:UiLocalization.Properties="Content"/>
                       <ComboBoxItem Content="Геометрия" Tag="geometry" l10n:UiLocalization.Properties="Content"/>
+                      <ComboBoxItem Content="Сезон" Tag="season" l10n:UiLocalization.Properties="Content"/>
                     </ComboBox>
                     <Grid ColumnSpacing="12">
                       <Grid.ColumnDefinitions>

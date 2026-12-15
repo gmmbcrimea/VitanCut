@@ -639,6 +639,20 @@ foreach (var accent in AccentPalette.Options)
     Check(AccentPalette.ForegroundContrast(accent.R, accent.G, accent.B, light) >= 4.5, $"Accent text contrast across gradient: {accent.Id}");
 }
 
+var customAccent = AccentPalette.Find("#12abEF");
+foreach (var (month, season) in new[] { (1, "winter"), (2, "winter"), (3, "spring"), (5, "spring"), (6, "summer"), (8, "summer"), (9, "autumn"), (11, "autumn"), (12, "winter") })
+    Check(InterfaceOptions.SeasonForMonth(month) == season, "Calendar season: " + month);
+Check(InterfaceOptions.BackgroundMotion("season") == "season", "Season animation preference is recognized");
+Check(customAccent.Id == "#12ABEF" && customAccent.R == 18 && customAccent.G == 171 && customAccent.B == 239, "Custom accent parses RGB and normalizes HEX");
+foreach (var invalid in new[] { "#123", "#GG1122", "#80112233", "#1234567", "custom" })
+    Check(AccentPalette.Find(invalid).Id == "system", "Invalid custom accent safely falls back: " + invalid);
+accentState.Database.Preferences.AccentColor = customAccent.Id;
+accentState.Save();
+accentState.Load(accentPath);
+Check(accentState.Database.Preferences.AccentColor == "#12ABEF", "Custom accent survives restart");
+accentState.ReplaceFromCloudSnapshot("""{"projects":[],"materials":{},"catalog":{},"preferences":{"accentColor":"blue"}}""");
+Check(accentState.Database.Preferences.AccentColor == "#12ABEF", "Cloud import preserves local custom accent");
+
 var state = new AppState();
 var rotationState = new AppState();
 var rotationPath = Path.Combine(output, "rotation.json");

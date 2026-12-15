@@ -115,9 +115,11 @@ public sealed class WindowShelfController(Window owner, StackPanel panel, Border
 
         internal void SetActive(bool active)
         {
-            Card.BorderBrush = active ? (Brush)Application.Current.Resources["AppAccentBrush"] : null;
-            Card.Background = active && Application.Current.Resources["AppAccentBrush"] is SolidColorBrush accent
-                ? new SolidColorBrush(accent.Color) { Opacity = 0.14 } : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            var accent = _shelf._owner is MainWindow main ? main.MainAccent : (SolidColorBrush)Application.Current.Resources["AppAccentBrush"];
+            Card.BorderBrush = active ? accent : null;
+            Card.Background = active && _shelf._owner.Content is FrameworkElement root && root.Resources.ContainsKey("ListViewItemBackgroundSelected")
+                ? (Brush)root.Resources["ListViewItemBackgroundSelected"]
+                : new SolidColorBrush(active ? accent.Color : Microsoft.UI.Colors.Transparent) { Opacity = .14 };
         }
 
         private void Activated(object sender, WindowActivatedEventArgs args)
