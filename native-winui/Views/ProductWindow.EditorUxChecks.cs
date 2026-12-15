@@ -48,5 +48,36 @@ public sealed partial class ProductWindow
         UpdateStickyDetailActions();
         check(DetailsTable.Children.Contains(DetailsHeaderBorder), "Returning to top restores column headers");
     }
+
+    internal async Task CheckBottomScrollAsync(Action<bool, string> check)
+    {
+        await Task.Delay(500);
+        check(ProductScrollViewer.ActualHeight > 0, "Scroll viewport is laid out");
+        async Task ReachBottom()
+        {
+            for (var i = 0; i < 80; i++)
+            {
+                var viewer = ProductScrollViewer;
+                viewer.ChangeView(null, Math.Min(viewer.ScrollableHeight, viewer.VerticalOffset + 180), null, true);
+                await Task.Delay(45);
+                if (viewer.ScrollableHeight - viewer.VerticalOffset < 1) break;
+            }
+            await Task.Delay(200);
+            var bottom = ProductScrollViewer.VerticalOffset;
+            check(Math.Abs(ProductScrollViewer.ScrollableHeight - bottom) < 1, "Reached the bottom of the details list");
+            ProductScrollViewer.ChangeView(null, ProductScrollViewer.ScrollableHeight, null, true);
+            await Task.Delay(200);
+            check(Math.Abs(ProductScrollViewer.VerticalOffset - bottom) < 1, "Bottom offset stays stable");
+        }
+        await ReachBottom();
+        var count = _detailRows.Count;
+        AddDetailClick(Root, new RoutedEventArgs());
+        await Task.Delay(600);
+        check(_detailRows.Count == count + 1, "Added a detail without closing the editor");
+        await ReachBottom();
+        ProductScrollViewer.ChangeView(null, ProductScrollViewer.VerticalOffset - 200, null, true);
+        await Task.Delay(200);
+        check(ProductScrollViewer.ScrollableHeight - ProductScrollViewer.VerticalOffset > 100, "Can scroll back up after adding a detail");
+    }
 }
 #endif

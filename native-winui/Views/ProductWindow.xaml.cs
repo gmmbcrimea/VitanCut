@@ -36,13 +36,22 @@ public sealed partial class ProductWindow : Window
     private bool _saving;
     private bool _editorClosed;
     private bool _updatingStickyDetailActions;
+    private bool _stickyDetailUpdateQueued;
 
-    private void ProductScrollViewChanged(object sender, ScrollViewerViewChangedEventArgs e) => UpdateStickyDetailActions();
+    private void ProductScrollViewChanged(object sender, ScrollViewerViewChangedEventArgs e)
+    {
+        TraceDetailViewport(e.IsIntermediate ? "scroll.intermediate" : "scroll.settled");
+        QueueStickyDetailUpdate();
+    }
+
+    private void TraceDetailViewport(string action) => App.Activity.Record(
+        $"product.{action} rows={_detailRows.Count} offset={ProductScrollViewer.VerticalOffset:F1} max={ProductScrollViewer.ScrollableHeight:F1}");
 
     private readonly Dictionary<UiWork, IDisposable> _frameMeasurements = [];
 
     private void MeasureScrollFrame(object sender, PointerRoutedEventArgs e)
     {
+        TraceDetailViewport($"wheel delta={e.GetCurrentPoint(Root).Properties.MouseWheelDelta}");
         if (!_materialPickerOpen) _detailViewRequests.Begin();
         MeasureNextFrame(UiWork.ProductScrollFrame);
     }
@@ -61,7 +70,18 @@ public sealed partial class ProductWindow : Window
         _frameMeasurements.Clear();
     }
 
-    private void DetailsToolbarSizeChanged(object sender, SizeChangedEventArgs e) => UpdateStickyDetailActions();
+    private void DetailsToolbarSizeChanged(object sender, SizeChangedEventArgs e) => QueueStickyDetailUpdate();
+
+    private void QueueStickyDetailUpdate()
+    {
+        if (_editorClosed || _stickyDetailUpdateQueued) return;
+        // Reparenting controls inside ViewChanged can invalidate the layout that raised it.
+        _stickyDetailUpdateQueued = DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            _stickyDetailUpdateQueued = false;
+            if (!_editorClosed) UpdateStickyDetailActions();
+        });
+    }
 
     private void StickyDetailsToolbarSizeChanged(object sender, SizeChangedEventArgs e)
     {
@@ -109,9 +129,9 @@ public sealed partial class ProductWindow : Window
                 DetailsActionsSlot.Height = DetailsActionsPanel.ActualHeight;
                 DetailsActionsSlot.Children.Remove(DetailsActionsPanel);
                 StickyDetailsActionsSlot.Children.Add(DetailsActionsPanel);
-                DetailsTable.Children.Remove(DetailsHeaderBorder);
                 // Reserve its original space so pinning does not change the scroll extent.
                 DetailsTable.RowDefinitions[0].Height = new GridLength(DetailsHeaderBorder.ActualHeight);
+                DetailsTable.Children.Remove(DetailsHeaderBorder);
                 StickyHeaderSlot.Children.Add(DetailsHeaderBorder);
                 StickyDetailsToolbar.Visibility = Visibility.Visible;
             }
@@ -162,7 +182,12 @@ public sealed partial class ProductWindow : Window
         if (DetailsHeaderBorder.RenderTransform is not TranslateTransform offset)
             DetailsHeaderBorder.RenderTransform = offset = new TranslateTransform();
         offset.X = pinned ? DetailsHorizontalOffset.X : 0;
-        StickyHeaderSlot.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, StickyHeaderSlot.ActualWidth, StickyHeaderSlot.ActualHeight) };
+        var bounds = new Windows.Foundation.Rect(0, 0, StickyHeaderSlot.ActualWidth, StickyHeaderSlot.ActualHeight);
+        if (StickyHeaderSlot.Clip is RectangleGeometry clip)
+        {
+            if (clip.Rect != bounds) clip.Rect = bounds;
+        }
+        else StickyHeaderSlot.Clip = new RectangleGeometry { Rect = bounds };
     }
 
     private void DetailsHeaderSizeChanged(object sender, SizeChangedEventArgs e) => UpdateDetailColumns();
@@ -243,6 +268,7 @@ public sealed partial class ProductWindow : Window
         Root.AddHandler(UIElement.TappedEvent, new TappedEventHandler(ProductBackgroundTapped), true);
         Root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, args) =>
         {
+            TraceDetailViewport("pointer.press");
             _detailViewRequests.Begin();
             if (_materialPickerOpen) TraceMaterial("editor.pointer-press-during-picker", _materialTraceTarget,
                 args.OriginalSource?.GetType().Name);

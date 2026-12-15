@@ -13,6 +13,25 @@ public sealed partial class MainWindow
         try
         {
             if (!App.Paths.IsDevelopment) throw new InvalidOperationException("Isolated data required");
+            if (Environment.GetEnvironmentVariable("VITANCUT_CHECK_BOTTOM_SCROLL") == "1")
+            {
+                var fixture = new Project { Name = "Scroll fixture" };
+                var populated = new Product { Name = "Scroll fixture" };
+                for (var i = 0; i < 120; i++)
+                    populated.Details.Add(new Detail { Name = "Row " + i, LengthExpr = "100", WidthExpr = "200" });
+                foreach (var item in new[] { populated, new Product { Name = "Empty fixture" } })
+                {
+                    var editor = new ProductWindow(fixture, item);
+                    editor.Activate();
+                    await editor.CheckBottomScrollAsync(Check);
+                    editor.Close();
+                }
+                App.Activity.SaveFailure(new InvalidOperationException("Diagnostic test marker"));
+                var report = File.ReadAllText(Path.Combine(App.Paths.LogsDirectory, $"failure-{Environment.ProcessId}.log"));
+                Check(report.Contains("product.detail.add") && report.Contains("product.scroll.settled") &&
+                    report.Contains("Diagnostic test marker"), "Failure report preserves activity and exception on disk");
+                return;
+            }
             var material = new Material { Name = "ЛДСП", Unit = "m2", SheetLength = 2000, SheetWidth = 2000, Cost = 100 };
             App.State.Database.Materials["ЛДСП"] = [material];
             var project = new Project { Name = "UX" };

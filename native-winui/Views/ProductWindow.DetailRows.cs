@@ -68,6 +68,7 @@ public sealed partial class ProductWindow
         _sourceProduct.Details.Add(detail);
         var row = CreateDetailRow(detail);
         _detailRows.Add(row);
+        TraceDetailViewport("detail.add");
         TraceMaterial("detail.add", detail, value: _detailRows.Count);
         SelectDetailRow(row);
         UpdateSummary();
@@ -110,6 +111,7 @@ public sealed partial class ProductWindow
 
     private void DetailElementClearing(ItemsRepeater sender, ItemsRepeaterElementClearingEventArgs args)
     {
+        TraceDetailViewport("row.recycle");
         if (args.Element is ContentControl { Tag: DetailRowView clearing } && clearing.Container == _detailDropMarker)
             ClearDetailDropMarker();
         if (args.Element is ContentControl { Tag: DetailRowView view }) view.Unbind();

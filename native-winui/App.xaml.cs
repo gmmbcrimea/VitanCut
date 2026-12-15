@@ -40,6 +40,7 @@ public partial class App : Application
     internal static UiPerformanceLog UiPerformance { get; } = new(Paths.LogsDirectory,
         Paths.IsDevelopment && Environment.GetEnvironmentVariable("VITANCUT_UI_PROFILE") == "1");
     internal static MaterialPickerJournal MaterialPickerTrace { get; } = new(Paths.LogsDirectory);
+    internal static RecentActivityLog Activity { get; } = new(Paths.LogsDirectory);
     public static AppUpdateService Updates { get; } = new(Paths);
     public static CloudSyncService Cloud { get; } = new(State);
     public static PreferencesService Preferences { get; } = new(State);
@@ -52,6 +53,11 @@ public partial class App : Application
     public App()
     {
         UiPerformance.Trace(UiLifecycle.AppStart);
+        Activity.Record("app.start");
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            if (args.ExceptionObject is Exception error) LogError(error);
+        };
         AppDomain.CurrentDomain.ProcessExit += (_, _) => MaterialPickerTrace.Flush();
         if (UiPerformance.Enabled)
         {
@@ -64,12 +70,7 @@ public partial class App : Application
             UiPerformance.Trace(UiLifecycle.UiUnhandled, args.Exception);
             args.Handled = true;
             LogError(args.Exception);
-            if (_mainWindow is RecoveryWindow recovery)
-            {
-                recovery.ShowError(args.Exception, Updates.CanRollback);
-                return;
-            }
-            ShowRecovery(args.Exception);
+            FatalWinUiDialog.ShowAndExit(args.Exception, Paths.LogsDirectory);
         };
         InitializeComponent();
     }
@@ -180,6 +181,7 @@ public partial class App : Application
 
     private static void LogError(Exception error)
     {
+        Activity.SaveFailure(error);
         try
         {
             var folder = State.Paths?.LogsDirectory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VitanCut", "logs");
