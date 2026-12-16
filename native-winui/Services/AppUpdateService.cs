@@ -52,6 +52,15 @@ public sealed partial class AppUpdateService
     private readonly string? _temporaryRoot;
 
     public AppUpdateInfo? LastCheck { get; private set; }
+    internal string InstalledVersionLabel
+    {
+        get
+        {
+            try { return "v" + UpdateChannels.Installed(_applicationDirectory, _currentVersion).Version; }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+            { return "v" + FormatVersion(_currentVersion); }
+        }
+    }
     public void ClearLastCheck() => LastCheck = null;
     public void UsePreparedUpdate(AppUpdateInfo update) => LastCheck = update;
     public bool CanRollback => File.Exists(Path.Combine(GetConfiguredRollbackDirectory(_applicationDirectory), "VitanCut.WinUI.exe"));

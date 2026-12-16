@@ -1,0 +1,158 @@
+using System.Globalization;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
+using VitanCut.WinUI.Services;
+using Windows.System;
+
+namespace VitanCut.WinUI.Controls;
+
+public sealed class NumberWheelField : NumberBox
+{
+    private static Flyout Show(NumberBox field)
+    {
+        var parsed = field.Value;
+        var value = double.IsFinite(parsed) ? Math.Clamp(parsed, field.Minimum, field.Maximum) :
+            Math.Clamp(0, field.Minimum, field.Maximum);
+        var step = field.SmallChange > 0 ? field.SmallChange : 1;
+        var wheel = new StackPanel { Width = 124, Spacing = 2,
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
+        var viewport = new Border { Child = wheel, Width = 124, Height = 236,
+            Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, 124, 236) } };
+        var translation = new TranslateTransform();
+        wheel.RenderTransform = translation;
+        var flyout = new Flyout { Content = viewport, Placement = FlyoutPlacementMode.Bottom,
+            ShowMode = FlyoutShowMode.Transient };
+        const int center = 3;
+        var rows = new Button[center * 2 + 1];
+        var choices = new double[rows.Length];
+        var remainder = 0;
+        var brushes = Application.Current.Resources;
+
+        void Select(double selected)
+        {
+            if (!field.IsLoaded || !field.IsEnabled) { flyout.Hide(); return; }
+            field.Value = selected;
+            flyout.Hide();
+        }
+
+        for (var i = 0; i < rows.Length; i++)
+        {
+            var row = i;
+            var distance = Math.Abs(center - i);
+            var button = new Button
+            {
+                Height = 32, MinHeight = 32, Padding = new Thickness(0),
+                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center,
+                CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(0),
+                Background = distance == 0 ? (Brush)brushes["SoftPanelBrush"] : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                Opacity = distance switch { 0 => 1, 1 => .82, 2 => .62, _ => .48 },
+                FontSize = distance switch { 0 => 21, 1 => 17, _ => 14 }
+            };
+            button.Click += (_, _) => Select(choices[row]);
+            rows[i] = button;
+            wheel.Children.Add(button);
+        }
+
+        void Render()
+        {
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var choice = value + (i - center) * step;
+                var enabled = double.IsFinite(choice) && choice >= field.Minimum && choice <= field.Maximum;
+                choices[i] = choice;
+                rows[i].IsHitTestVisible = rows[i].IsTabStop = enabled;
+                rows[i].Opacity = !enabled ? 0 : Math.Abs(i - center) switch { 0 => 1, 1 => .82, 2 => .62, _ => .48 };
+                rows[i].Content = enabled ? choice.ToString("G", CultureInfo.CurrentCulture) : null;
+            }
+        }
+
+        Storyboard? motion = null;
+        void SyncFromField(NumberBox sender, NumberBoxValueChangedEventArgs args)
+        {
+            var next = field.Value;
+            if (!double.IsFinite(next)) return;
+            if (next == value) return;
+            var previous = value;
+            value = next;
+            Render();
+            var offset = Math.Sign(value - previous) * 29;
+            if (!App.Preferences.Current.AnimationsEnabled || !new Windows.UI.ViewManagement.UISettings().AnimationsEnabled) return;
+            motion?.Stop();
+            var slide = new DoubleAnimation
+            {
+                From = offset, To = 0, EnableDependentAnimation = true,
+                Duration = new Duration(InterfaceOptions.Duration(TimeSpan.FromMilliseconds(135), App.Preferences.Current.AnimationSpeed)),
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            Storyboard.SetTarget(slide, translation);
+            Storyboard.SetTargetProperty(slide, "Y");
+            motion = new Storyboard();
+            motion.Children.Add(slide);
+            motion.Begin();
+        }
+
+        void Move(double count)
+        {
+            if (!field.IsLoaded || !field.IsEnabled) { flyout.Hide(); return; }
+            var next = Math.Clamp(value + count * step, field.Minimum, field.Maximum);
+            if (next != value) field.Value = next;
+        }
+
+        wheel.AddHandler(PointerWheelChangedEvent, new PointerEventHandler((_, e) =>
+        {
+            remainder += e.GetCurrentPoint(wheel).Properties.MouseWheelDelta;
+            var count = remainder / 120;
+            remainder %= 120;
+            if (count != 0) Move(count);
+            e.Handled = true;
+        }), true);
+        wheel.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key is VirtualKey.Up or VirtualKey.Down)
+            {
+                Move(e.Key == VirtualKey.Up ? 1 : -1);
+                rows[center].Focus(FocusState.Programmatic);
+                e.Handled = true;
+            }
+        };
+        field.ValueChanged += SyncFromField;
+        flyout.Closed += (_, _) =>
+        {
+            field.ValueChanged -= SyncFromField;
+            motion?.Stop();
+        };
+        Render();
+        flyout.ShowAt(field);
+        return flyout;
+    }
+    private Flyout? openWheel;
+    public NumberWheelField()
+    {
+        AddHandler(PointerReleasedEvent, new PointerEventHandler((_, args) =>
+        {
+            var point = args.GetCurrentPoint(this);
+            if (point.Properties.PointerUpdateKind == Microsoft.UI.Input.PointerUpdateKind.LeftButtonReleased)
+                OpenWheel();
+        }), true);
+        PreviewKeyDown += (_, args) =>
+        {
+            if (args.Key != VirtualKey.F4) return;
+            args.Handled = true;
+            OpenWheel();
+        };
+        Unloaded += (_, _) => CloseWheel();
+    }
+
+    internal void CloseWheel() => openWheel?.Hide();
+
+    private void OpenWheel()
+    {
+        if (openWheel is not null || !IsEnabled || !IsLoaded) return;
+        openWheel = Show(this);
+        openWheel.Closed += (_, _) => openWheel = null;
+    }
+}

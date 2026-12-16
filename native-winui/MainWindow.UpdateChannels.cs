@@ -28,12 +28,12 @@ public sealed partial class MainWindow
         var segments = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
         segments.Children.Add(release); segments.Children.Add(preview);
         var channel = new StackPanel { Spacing = 8 };
-        channel.Children.Add(new TextBlock { Text = UiText.Get("Ветка обновлений") });
-        channel.Children.Add(new Border { HorizontalAlignment = HorizontalAlignment.Left,
+        channel.Children.Add(new TextBlock { Text = UiText.Get("Ветка обновлений"), TextAlignment = TextAlignment.Center });
+        channel.Children.Add(new Border { HorizontalAlignment = HorizontalAlignment.Center,
             Background = (Brush)Application.Current.Resources["SectionSurfaceBrush"],
             BorderBrush = (Brush)Application.Current.Resources["PanelStrokeBrush"], BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6), Padding = new Thickness(2), Child = segments });
-        var description = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        var description = new TextBlock { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
         void Describe() => description.Text = UiText.Get(preview.IsChecked == true
             ? "Последние функции и изменения. Обновления выходят чаще и могут содержать ошибки."
             : "Редкие крупные обновления с подготовленным набором новых функций и улучшений.");

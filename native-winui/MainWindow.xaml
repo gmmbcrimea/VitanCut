@@ -308,9 +308,9 @@
                                 <TextBlock Text="{x:Bind DimensionsText}" Opacity="0.72" TextTrimming="CharacterEllipsis" />
                               </StackPanel>
                               <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" HorizontalAlignment="Right">
-                                <NumberBox Tag="{x:Bind}" Loaded="ProjectProductQuantityLoaded" ValueChanged="ProjectProductQuantityChanged"
+                                <controls:NumberWheelField Tag="{x:Bind}" Loaded="ProjectProductQuantityLoaded" ValueChanged="ProjectProductQuantityChanged"
                                            LostFocus="ProjectProductQuantityLostFocus" Minimum="1" SmallChange="1"
-                                           Width="88" MinWidth="0" SpinButtonPlacementMode="Compact"
+                                           Width="88" MinWidth="0" SpinButtonPlacementMode="Hidden" CornerRadius="6"
                                            AutomationProperties.Name="Количество изделий" l10n:UiLocalization.Properties="AutomationProperties.Name"/>
                                 <TextBlock Text="шт." Opacity="0.72" VerticalAlignment="Center" l10n:UiLocalization.Properties="Text" />
                               </StackPanel>

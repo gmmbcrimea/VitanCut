@@ -388,7 +388,11 @@ public sealed partial class ProductWindow
         };
         Grid.SetColumn(materialButton, 1);
         grid.Children.Add(materialButton);
-        var qtyBox = new NumberBox { Value = row.Detail.Qty <= 0 ? 1 : row.Detail.Qty, Minimum = 1, MinWidth = 0, VerticalAlignment = VerticalAlignment.Center };
+        var qtyBox = new Controls.NumberWheelField
+        {
+            Value = row.Detail.Qty <= 0 ? 1 : row.Detail.Qty, Minimum = 1, SmallChange = 1,
+            MinWidth = 0, VerticalAlignment = VerticalAlignment.Center, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Hidden
+        };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(qtyBox,UiText.Get("Количество деталей ") + row.Detail.Name);
         qtyBox.ValueChanged += (_, _) =>
         {
@@ -542,6 +546,7 @@ public sealed partial class ProductWindow
             finally { _refreshingFormulaText = refreshing; rebinding = false; }
         }, () =>
         {
+            qtyBox.CloseWheel();
             if (border.Tag is null) return;
             bindingVersion++;
             ResetDetailDragAnimation(border);

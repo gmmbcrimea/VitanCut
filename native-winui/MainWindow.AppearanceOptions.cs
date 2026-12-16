@@ -64,7 +64,7 @@ public sealed partial class MainWindow
 
     private void RemainderColorClick(object sender, RoutedEventArgs args)
     {
-        if (sender is not Button { Tag: string color }) return;
+        if (sender is not RadioButton { Tag: string color }) return;
         App.Preferences.SetRemainderColor(color);
         RefreshRemainderColors();
     }
@@ -74,11 +74,10 @@ public sealed partial class MainWindow
         var preferences = App.Preferences.Current;
         var selected = InterfaceOptions.Remainder(preferences.CutPalette, preferences.RemainderColor);
         GreenRemainderButton.IsEnabled = preferences.CutPalette != "green";
+        foreach (var button in new[] { SettingsEvent1, SettingsEvent2, SettingsEvent3, SettingsEvent4, SettingsEvent5 })
+            button.IsChecked = Equals(button.Tag, preferences.CutPalette);
         foreach (var button in new[] { GreenRemainderButton, RedRemainderButton })
-        {
-            button.BorderThickness = new Thickness(button.Tag?.ToString() == selected ? 3 : 1);
-            button.BorderBrush = (Brush)Application.Current.Resources[button.Tag?.ToString() == selected ? "AppAccentBrush" : "PanelStrokeBrush"];
-        }
+            button.IsChecked = Equals(button.Tag, selected);
     }
 
     private void ContrastCutLinesToggled(object sender, RoutedEventArgs args)

@@ -253,6 +253,12 @@ public sealed partial class MainWindow : Window
         header.Children.Add(_updateIcon);
         var text = new StackPanel { Spacing = 4 };
         text.Children.Add(_updateTitle);
+        text.Children.Add(new TextBlock
+        {
+            Text = App.Updates.InstalledVersionLabel,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            TextWrapping = TextWrapping.Wrap
+        });
         text.Children.Add(_updateDescription);
         text.Children.Add(_updateNotes);
         Grid.SetColumn(text, 1);
@@ -260,15 +266,20 @@ public sealed partial class MainWindow : Window
 
         var panel = new StackPanel { Spacing = 12 };
         var hotfix = ConfigureUpdateChannels(panel);
-        panel.Children.Add(header);
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        hotfix.VerticalAlignment = VerticalAlignment.Bottom;
-        _checkUpdatesButton.VerticalAlignment = VerticalAlignment.Bottom;
-        _installUpdateButton.VerticalAlignment = VerticalAlignment.Bottom;
+        header.VerticalAlignment = VerticalAlignment.Top;
+        _updateIcon.VerticalAlignment = VerticalAlignment.Top;
+        _updateTitle.TextWrapping = TextWrapping.Wrap;
+        var status = new Grid { ColumnSpacing = 20 };
+        status.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        status.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        status.Children.Add(header);
+        var actions = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Top };
         actions.Children.Add(hotfix);
         actions.Children.Add(_checkUpdatesButton);
         actions.Children.Add(_installUpdateButton);
-        panel.Children.Add(actions);
+        Grid.SetColumn(actions, 1);
+        status.Children.Add(actions);
+        panel.Children.Add(status);
         panel.Children.Add(_updateProgress);
         _updateCard = new Border
         {
@@ -294,6 +305,8 @@ public sealed partial class MainWindow : Window
         _checkUpdatesButton.Content = UiText.Get("Проверить сейчас");
         _updateProgress.Visibility = Visibility.Collapsed;
         _updateDescription.Text = update.Message;
+        _updateTitle.ClearValue(TextBlock.ForegroundProperty);
+        _updateTitle.ClearValue(TextBlock.FontSizeProperty);
         _updateNotes.Text = string.IsNullOrWhiteSpace(update.ReleaseNotes) ? UiText.Get("Что нового: описание пока не добавлено.") : UiText.Get("Что нового: ") + "\n" + update.ReleaseNotes;
         _updateNotes.Visibility = update.Availability == UpdateAvailability.Available ? Visibility.Visible : Visibility.Collapsed;
         switch (update.Availability)
@@ -302,6 +315,8 @@ public sealed partial class MainWindow : Window
                 _updateIcon.Symbol = Symbol.Accept;
                 _updateIcon.Foreground = (Brush)Application.Current.Resources["UiSuccessBrush"];
                 _updateTitle.Text = UiText.Get("Приложение обновлено");
+                _updateTitle.Foreground = _updateIcon.Foreground;
+                _updateTitle.FontSize = 19;
                 _updateCard.BorderBrush = (Brush)Application.Current.Resources["UiSuccessBrush"];
                 _installUpdateButton.Visibility = Visibility.Collapsed;
                 break;
@@ -331,6 +346,8 @@ public sealed partial class MainWindow : Window
         if (preview.Checking)
         {
             _updateTitle!.Text = UiText.Get("Проверка обновлений");
+            _updateTitle.ClearValue(TextBlock.ForegroundProperty);
+            _updateTitle.ClearValue(TextBlock.FontSizeProperty);
             _updateIcon!.Symbol = Symbol.Sync;
             _updateIcon.Foreground = (Brush)Application.Current.Resources["AppTextBrush"];
             _updateCard!.BorderBrush = (Brush)Application.Current.Resources["PanelStrokeBrush"];
@@ -1683,7 +1700,7 @@ public sealed partial class MainWindow : Window
 
     private void CutColorClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: string palette }) return;
+        if (sender is not RadioButton { Tag: string palette }) return;
         App.Preferences.SetCutPalette(palette);
         RefreshRemainderColors();
     }

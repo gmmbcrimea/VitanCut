@@ -159,8 +159,8 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
                       </Grid.ColumnDefinitions>
-                      <NumberBox x:Name="CutTrimBox" Header="Подрезка, мм" Minimum="0" l10n:UiLocalization.Properties="Header" x:FieldModifier="internal" />
-                      <NumberBox x:Name="CutGapBox" Grid.Column="1" Header="Зазор, мм" Minimum="0" l10n:UiLocalization.Properties="Header" x:FieldModifier="internal" />
+                      <controls:NumberWheelField x:Name="CutTrimBox" Header="Подрезка, мм" Minimum="0" SmallChange="1" SpinButtonPlacementMode="Hidden" CornerRadius="6" l10n:UiLocalization.Properties="Header" x:FieldModifier="internal" />
+                      <controls:NumberWheelField x:Name="CutGapBox" Grid.Column="1" Header="Зазор, мм" Minimum="0" SmallChange="1" SpinButtonPlacementMode="Hidden" CornerRadius="6" l10n:UiLocalization.Properties="Header" x:FieldModifier="internal" />
                     </Grid>
                     <Grid ColumnSpacing="12">
                       <Grid.ColumnDefinitions>
@@ -169,19 +169,33 @@
                       </Grid.ColumnDefinitions>
                       <StackPanel Spacing="8">
                         <TextBlock Text="Цвета раскроя" l10n:UiLocalization.Properties="Text" />
-                        <VariableSizedWrapGrid Orientation="Horizontal" ItemWidth="42" ItemHeight="42" MaximumRowsOrColumns="3">
-                          <Button Tag="blue" AutomationProperties.Name="Голубая палитра" ToolTipService.ToolTip="Голубая палитра" Width="36" Height="36" MinWidth="0" Padding="0" Background="#7FBBE8" l10n:UiLocalization.Properties="AutomationProperties.Name,ToolTipService.ToolTip" x:Name="SettingsEvent1" x:FieldModifier="internal" />
-                          <Button Tag="green" AutomationProperties.Name="Зелёная палитра" ToolTipService.ToolTip="Зелёная палитра" Width="36" Height="36" MinWidth="0" Padding="0" Background="#B6D983" l10n:UiLocalization.Properties="AutomationProperties.Name,ToolTipService.ToolTip" x:Name="SettingsEvent2" x:FieldModifier="internal" />
-                          <Button Tag="yellow" AutomationProperties.Name="Жёлтая палитра" ToolTipService.ToolTip="Жёлтая палитра" Width="36" Height="36" MinWidth="0" Padding="0" Background="#FFD166" l10n:UiLocalization.Properties="AutomationProperties.Name,ToolTipService.ToolTip" x:Name="SettingsEvent3" x:FieldModifier="internal" />
-                          <Button Tag="orange" AutomationProperties.Name="Оранжевая палитра" ToolTipService.ToolTip="Оранжевая палитра" Width="36" Height="36" MinWidth="0" Padding="0" Background="#EF8354" l10n:UiLocalization.Properties="AutomationProperties.Name,ToolTipService.ToolTip" x:Name="SettingsEvent4" x:FieldModifier="internal" />
-                          <Button Tag="purple" AutomationProperties.Name="Фиолетовая палитра" ToolTipService.ToolTip="Фиолетовая палитра" Width="36" Height="36" MinWidth="0" Padding="0" Background="#B487E8" l10n:UiLocalization.Properties="AutomationProperties.Name,ToolTipService.ToolTip" x:Name="SettingsEvent5" x:FieldModifier="internal" />
+                        <VariableSizedWrapGrid Orientation="Horizontal" ItemWidth="34" ItemHeight="34" MaximumRowsOrColumns="5">
+                          <RadioButton Tag="blue" AutomationProperties.Name="Голубая палитра" ToolTipService.ToolTip="Голубая палитра" l10n:UiLocalization.Properties="AutomationProperties.Name,ToolTipService.ToolTip" x:Name="SettingsEvent1" x:FieldModifier="internal" GroupName="CutPalette" Style="{StaticResource AccentSwatchOptionStyle}">
+                            <Ellipse Width="22" Height="22" Fill="#7FBBE8" Stroke="{StaticResource PanelStrokeBrush}"/>
+                          </RadioButton>
+                          <RadioButton Tag="green" AutomationProperties.Name="Зелёная палитра" ToolTipService.ToolTip="Зелёная палитра" l10n:UiLocalization.Properties="AutomationProperties.Name,ToolTipService.ToolTip" x:Name="SettingsEvent2" x:FieldModifier="internal" GroupName="CutPalette" Style="{StaticResource AccentSwatchOptionStyle}">
+                            <Ellipse Width="22" Height="22" Fill="#B6D983" Stroke="{StaticResource PanelStrokeBrush}"/>
+                          </RadioButton>
+                          <RadioButton Tag="yellow" AutomationProperties.Name="Жёлтая палитра" ToolTipService.ToolTip="Жёлтая палитра" l10n:UiLocalization.Properties="AutomationProperties.Name,ToolTipService.ToolTip" x:Name="SettingsEvent3" x:FieldModifier="internal" GroupName="CutPalette" Style="{StaticResource AccentSwatchOptionStyle}">
+                            <Ellipse Width="22" Height="22" Fill="#FFD166" Stroke="{StaticResource PanelStrokeBrush}"/>
+                          </RadioButton>
+                          <RadioButton Tag="orange" AutomationProperties.Name="Оранжевая палитра" ToolTipService.ToolTip="Оранжевая палитра" l10n:UiLocalization.Properties="AutomationProperties.Name,ToolTipService.ToolTip" x:Name="SettingsEvent4" x:FieldModifier="internal" GroupName="CutPalette" Style="{StaticResource AccentSwatchOptionStyle}">
+                            <Ellipse Width="22" Height="22" Fill="#EF8354" Stroke="{StaticResource PanelStrokeBrush}"/>
+                          </RadioButton>
+                          <RadioButton Tag="purple" AutomationProperties.Name="Фиолетовая палитра" ToolTipService.ToolTip="Фиолетовая палитра" l10n:UiLocalization.Properties="AutomationProperties.Name,ToolTipService.ToolTip" x:Name="SettingsEvent5" x:FieldModifier="internal" GroupName="CutPalette" Style="{StaticResource AccentSwatchOptionStyle}">
+                            <Ellipse Width="22" Height="22" Fill="#B487E8" Stroke="{StaticResource PanelStrokeBrush}"/>
+                          </RadioButton>
                         </VariableSizedWrapGrid>
                       </StackPanel>
                       <StackPanel Grid.Column="1" Spacing="8">
                         <TextBlock Text="Цвет полезных остатков" l10n:UiLocalization.Properties="Text" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                          <Button x:Name="GreenRemainderButton" Tag="green" Background="#B6D983" Width="36" Height="36" MinWidth="0" Padding="0" AutomationProperties.Name="Зелёные остатки" ToolTipService.ToolTip="Зелёные остатки" l10n:UiLocalization.Properties="AutomationProperties.Name,ToolTipService.ToolTip" x:FieldModifier="internal" />
-                          <Button x:Name="RedRemainderButton" Tag="red" Background="#EF8380" Width="36" Height="36" MinWidth="0" Padding="0" AutomationProperties.Name="Красные остатки" ToolTipService.ToolTip="Красные остатки" l10n:UiLocalization.Properties="AutomationProperties.Name,ToolTipService.ToolTip" x:FieldModifier="internal" />
+                          <RadioButton x:Name="GreenRemainderButton" Tag="green" AutomationProperties.Name="Зелёные остатки" ToolTipService.ToolTip="Зелёные остатки" l10n:UiLocalization.Properties="AutomationProperties.Name,ToolTipService.ToolTip" x:FieldModifier="internal" GroupName="RemainderPalette" Style="{StaticResource AccentSwatchOptionStyle}">
+                            <Ellipse Width="22" Height="22" Fill="#B6D983" Stroke="{StaticResource PanelStrokeBrush}"/>
+                          </RadioButton>
+                          <RadioButton x:Name="RedRemainderButton" Tag="red" AutomationProperties.Name="Красные остатки" ToolTipService.ToolTip="Красные остатки" l10n:UiLocalization.Properties="AutomationProperties.Name,ToolTipService.ToolTip" x:FieldModifier="internal" GroupName="RemainderPalette" Style="{StaticResource AccentSwatchOptionStyle}">
+                            <Ellipse Width="22" Height="22" Fill="#EF8380" Stroke="{StaticResource PanelStrokeBrush}"/>
+                          </RadioButton>
                         </StackPanel>
                       </StackPanel>
                     </Grid>

@@ -92,11 +92,16 @@ public sealed class SettingsWindow : Window
         var scale = (owner.Content as FrameworkElement)?.XamlRoot?.RasterizationScale ?? 1;
         var area = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(owner.AppWindow.Id,
             Microsoft.UI.Windowing.DisplayAreaFallback.Primary).WorkArea;
-        var width = Math.Min((int)(900 * scale), area.Width - 32);
-        var height = Math.Min((int)(720 * scale), area.Height - 32);
+        var width = Math.Clamp((int)(900 * scale), 1, Math.Max(1, area.Width - 32));
+        var height = Math.Clamp((int)(720 * scale), 1, Math.Max(1, area.Height - 32));
         AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(
             Math.Clamp(owner.AppWindow.Position.X + (owner.AppWindow.Size.Width - width) / 2, area.X, area.X + area.Width - width),
             Math.Clamp(owner.AppWindow.Position.Y + (owner.AppWindow.Size.Height - height) / 2, area.Y, area.Y + area.Height - height), width, height));
+        if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
+        {
+            presenter.IsResizable = false;
+            presenter.IsMaximizable = false;
+        }
     }
 
 #if VITANCUT_SETTINGS_CHECKS
