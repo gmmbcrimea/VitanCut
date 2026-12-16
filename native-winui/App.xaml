@@ -329,6 +329,7 @@
     <Style x:Key="IconTextButtonStyle" TargetType="Button" BasedOn="{StaticResource UiButtonStyle}" />
     <Style x:Key="TopNavButtonStyle" TargetType="Button" BasedOn="{StaticResource IconTextButtonStyle}">
       <Setter Property="Width" Value="86" />
+      <Setter Property="HorizontalAlignment" Value="Center" />
       <Setter Property="Height" Value="76" />
       <Setter Property="Padding" Value="4" />
       <Setter Property="Background" Value="Transparent" />

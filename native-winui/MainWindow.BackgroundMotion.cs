@@ -19,6 +19,14 @@ public sealed partial class MainWindow
         {
             _ambientBackground = new AmbientBackground();
             _ambientBackground.SeasonChanged += ApplyMainAccent;
+            Root.AddHandler(UIElement.PointerMovedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, args) =>
+            {
+                if (!_mainBackgroundActive || _ambientBackground.Decorations.Visibility != Visibility.Visible) return;
+                var pointer = args.GetCurrentPoint(Root);
+                if (pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse)
+                    _ambientBackground.SeasonalScene?.BrushSnow(pointer.Position);
+            }), true);
+            Root.PointerExited += (_, _) => _ambientBackground.SeasonalScene?.ResetSnowBrush();
 #if VITANCUT_SEASON_PREVIEW || VITANCUT_BACKGROUND_CHECKS
             if (App.Paths.IsDevelopment)
             {
@@ -39,6 +47,7 @@ public sealed partial class MainWindow
             Activated += (_, args) =>
             {
                 _mainBackgroundActive = args.WindowActivationState != WindowActivationState.Deactivated;
+                if (!_mainBackgroundActive) _ambientBackground.SeasonalScene?.ResetSnowBrush();
                 QueueBackgroundActivity();
             };
             Closed += (_, _) => _ambientBackground.Dispose();
@@ -53,7 +62,7 @@ public sealed partial class MainWindow
 
     internal SolidColorBrush MainAccent => (SolidColorBrush)Root.Resources["MainAccent"];
     private bool _seasonAccent;
-    private Style MainActionStyle => (Style)(_seasonAccent ? Root.Resources["MainAccentButtonStyle"] : Application.Current.Resources["AccentButtonStyle"]);
+    private Style MainActionStyle => (Style)(_seasonAccent ? Root.Resources["SeasonAccentButtonStyle"] : Application.Current.Resources["AccentButtonStyle"]);
 
     private void ApplyMainAccent()
     {
@@ -73,8 +82,11 @@ public sealed partial class MainWindow
         ((SolidColorBrush)Root.Resources["ListViewItemSelectionIndicatorBrush"]).Color = accent;
         ((SolidColorBrush)Root.Resources["ListViewItemBackgroundSelected"]).Color = Windows.UI.Color.FromArgb(38, accent.R, accent.G, accent.B);
         MetricTotalCard.Background = (Brush)(_seasonAccent ? Root.Resources["MainAccent"] : app["AccentSurfaceBrush"]);
+        foreach (var button in new[] { CreateProjectButton, AddCustomerButton, CreateCatalogGroupButton, AddCatalogProductButton, AddMaterialButton })
+            button.Style = MainActionStyle;
         foreach (var button in new[] { ProjectAddProductButton, ProjectCutButton })
-            if (button.Style == (Style)app["AccentButtonStyle"] || button.Style == (Style)Root.Resources["MainAccentButtonStyle"])
+            if (button.Style == (Style)app["AccentButtonStyle"] || button.Style == (Style)Root.Resources["MainAccentButtonStyle"] ||
+                button.Style == (Style)Root.Resources["SeasonAccentButtonStyle"])
                 button.Style = MainActionStyle;
         ApplyNavigationAccent();
         AccentSelector.IsEnabled = !_seasonAccent;

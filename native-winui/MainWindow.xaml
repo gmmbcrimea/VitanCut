@@ -21,6 +21,9 @@
         <Setter Property="Background" Value="{StaticResource MainAccent}"/>
         <Setter Property="Foreground" Value="{StaticResource MainOnAccent}"/>
       </Style>
+      <Style x:Key="SeasonAccentButtonStyle" TargetType="Button" BasedOn="{StaticResource MainAccentButtonStyle}">
+        <Setter Property="RequestedTheme" Value="Light"/>
+      </Style>
       <DataTemplate x:Key="MaterialChoiceTemplate">
         <TextBlock Text="{Binding Material.Name}" Padding="8,6" TextTrimming="CharacterEllipsis" />
       </DataTemplate>
@@ -159,7 +162,7 @@
               </StackPanel>
             </Grid>
 
-            <Button Grid.Row="3"
+            <Button x:Name="CreateProjectButton" Grid.Row="3"
                     Content="Создать проект"
                     Click="AddProjectClick"
                     Style="{StaticResource MainAccentButtonStyle}"
@@ -430,7 +433,7 @@
               </ListView>
             </Border>
             <StackPanel x:Name="CatalogCustomerActions" Grid.Row="2" Orientation="Horizontal" Spacing="8">
-              <Button Content="Добавить" Click="AddCustomerClick" Style="{StaticResource MainAccentButtonStyle}"  l10n:UiLocalization.Properties="Content"/>
+              <Button x:Name="AddCustomerButton" Content="Добавить" Click="AddCustomerClick" Style="{StaticResource MainAccentButtonStyle}"  l10n:UiLocalization.Properties="Content"/>
               <Button Content="Удалить" Click="DeleteCustomerClick"  l10n:UiLocalization.Properties="Content"/>
             </StackPanel>
             <Button x:Name="CreateCatalogGroupButton" Grid.Row="2" Content="Создать группу" Click="CreateCatalogGroupClick" Visibility="Collapsed" Style="{StaticResource MainAccentButtonStyle}" l10n:UiLocalization.Properties="Content"/>
@@ -587,7 +590,7 @@
               <TextBlock Text="Добавьте материал в выбранную категорию." Style="{StaticResource MutedTextBlockStyle}" TextAlignment="Center" TextWrapping="Wrap"  l10n:UiLocalization.Properties="Text"/>
             </StackPanel>
           </Grid>
-          <Button Grid.Row="2"
+          <Button x:Name="AddMaterialButton" Grid.Row="2"
                   Content="Добавить материал"
                   Click="AddMaterialClick"
                   Style="{StaticResource MainAccentButtonStyle}"

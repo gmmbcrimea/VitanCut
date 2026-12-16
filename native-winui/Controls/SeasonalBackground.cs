@@ -22,6 +22,64 @@ internal sealed class SeasonalBackground : IDisposable
     private readonly Dictionary<(FrameworkElement Owner, bool Bottom), SnowCap> caps = [];
     private readonly List<Track> tracks = [];
     private readonly List<SnowCap> orderedCaps = [];
+    private readonly List<(Ellipse Flake, double X, double Y, double Born, double Drift)> looseSnow = [];
+    private Point? previousPointer;
+
+    internal void ResetSnowBrush() => previousPointer = null;
+
+    internal void BrushSnow(Point point)
+    {
+        if (season != "winter") return;
+        var from = previousPointer ?? point;
+        previousPointer = point;
+        var dx = point.X - from.X;
+        var dy = point.Y - from.Y;
+        if (dx * dx + dy * dy < 1) return;
+        const double radius = 12;
+        foreach (var cap in orderedCaps)
+        {
+            var rect = cap.Bounds;
+            if (!cap.HasSnow || rect.Top < Math.Min(from.Y, point.Y) - radius ||
+                rect.Top > Math.Max(from.Y, point.Y) + radius) continue;
+            for (var i = 0; i < cap.Height.Length; i++)
+            {
+                if (cap.Height[i] <= .1) continue;
+                var x = rect.Left + rect.Width * i / (cap.Height.Length - 1);
+                var y = rect.Top - cap.Height[i];
+                var t = Math.Clamp(((x - from.X) * dx + (y - from.Y) * dy) / (dx * dx + dy * dy), 0, 1);
+                var sx = x - from.X - dx * t;
+                var sy = y - from.Y - dy * t;
+                if (sx * sx + sy * sy > radius * radius) continue;
+                cap.Height[i] = 0;
+                cap.Dirty = true;
+                if (looseSnow.Count >= 48) continue;
+                var size = 2 + random.NextDouble() * 2;
+                var flake = new Ellipse { Width = size, Height = size, Fill = new SolidColorBrush(Microsoft.UI.Colors.White) };
+                Canvas.SetLeft(flake, x);
+                Canvas.SetTop(flake, y);
+                looseSnow.Add((flake, x, y, lastTime, Math.Clamp(dx * 3, -95, 95) + random.Next(-24, 25)));
+                overlay.Children.Add(flake);
+            }
+        }
+    }
+
+    private void DrawLooseSnow(double time)
+    {
+        for (var i = looseSnow.Count - 1; i >= 0; i--)
+        {
+            var (flake, x, y, born, drift) = looseSnow[i];
+            var age = time - born;
+            if (age >= .65)
+            {
+                overlay.Children.Remove(flake);
+                looseSnow.RemoveAt(i);
+                continue;
+            }
+            Canvas.SetLeft(flake, x + drift * age);
+            Canvas.SetTop(flake, y + age * (24 + 165 * age));
+            flake.Opacity = Math.Min(1, (1 - age / .65) * 2);
+        }
+    }
     private readonly Random random = new(361);
     private readonly RectangleGeometry clip = new();
     private double lastTime, nextScan;
@@ -268,6 +326,7 @@ internal sealed class SeasonalBackground : IDisposable
         if (wire is not null)
         {
             DrawGarland(time, width);
+            DrawLooseSnow(time);
             DrawFireworks(localTime, width, height);
             if (time >= nextScan) { ScanSurfaces(width, height); nextScan = time + .2; }
             DrawTracks(time, width, height);
@@ -463,5 +522,5 @@ internal sealed class SeasonalBackground : IDisposable
         return tread;
     }
 
-    public void Dispose() { overlay.Children.Clear(); bursts.Clear(); caps.Clear(); orderedCaps.Clear(); tracks.Clear(); spareBoots.Clear(); particles.Clear(); }
+    public void Dispose() { overlay.Children.Clear(); looseSnow.Clear(); bursts.Clear(); caps.Clear(); orderedCaps.Clear(); tracks.Clear(); spareBoots.Clear(); particles.Clear(); }
 }
