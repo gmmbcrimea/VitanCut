@@ -4,11 +4,27 @@
 Нативное Windows-приложение для расчёта мебели: проекты, изделия, деталировка, материалы, раскрой листовых материалов и расчёт стоимости.
 
 <p align="center">
-  <a href="docs/winter-review.png"><img src="docs/winter-review.png" width="49%" alt="Проекты: зимнее оформление"></a>
-  <a href="docs/spring-review.png"><img src="docs/spring-review.png" width="49%" alt="Проекты: весеннее оформление"></a>
+  <a href="docs/winter-demo.png"><img src="docs/winter-demo.png" width="49%" alt="Демо-проект: зимнее оформление"></a>
+  <a href="docs/blue-demo.png"><img src="docs/blue-demo.png" width="49%" alt="Каталог демо-материалов: синяя тема"></a>
 </p>
 
 [Скачать для Windows x64](https://github.com/gmmbcrimea/VitanCut/releases/latest) · [Что нового в 1.3.23](release-notes/v1.3.23.md)
+
+## Скриншоты
+
+Все скриншоты сделаны на вымышленных данных проекта «Библиотека „Маяк“».
+
+**Карточка проекта** — список изделий, работы и итоговая стоимость.
+
+[![Карточка демонстрационного проекта](docs/project-demo.png)](docs/project-demo.png)
+
+**Карточка изделия** — размеры, материалы и деталировка книжного стеллажа.
+
+[![Карточка демонстрационного изделия](docs/product-demo.png)](docs/product-demo.png)
+
+**Карта раскроя** — размещение деталей на листах ЛДСП, заполнение и линии реза.
+
+[![Раскрой деталей демонстрационного проекта](docs/cut-demo.png)](docs/cut-demo.png)
 
 ## Локальная сборка
 
@@ -30,13 +46,15 @@ Core checks требуют отдельный `VITANCUT_TEST_ROOT`, наприм
 - экспорт деталировки и раскроя в PDF или XLSX;
 - тёмная, светлая и системная темы, палитры акцентов и настройки оформления;
 - облачная синхронизация рабочей базы через Supabase;
-- проверка обновлений и установка новых portable-версий через GitHub Releases.
+- автоматическая проверка обновлений, переключение между Release и Preview и получение хотфиксов для установленной версии.
 
 ## Portable-версия
 
 Скачайте архив из [Releases](https://github.com/gmmbcrimea/VitanCut/releases), распакуйте его в любую доступную для записи папку и запустите `VitanCut.WinUI.exe`.
 
 Portable-версия хранит данные в своей папке `data`; при установке в Program Files используется `%LOCALAPPDATA%\VitanCut\data`. Перед заменой версии сохраняйте незавершённую работу и резервную копию базы. Приложение также умеет импортировать и экспортировать базу в JSON из раздела настроек.
+
+Стабильные версии скачиваются из основного репозитория. Сборки Preview и хотфиксы распространяются через [VitanCut-updates](https://github.com/gmmbcrimea/VitanCut-updates) и предлагаются в приложении в зависимости от выбранного канала и установленной версии.
 
 ## Сборка из исходников
 
@@ -52,12 +70,10 @@ $env:VITANCUT_TEST_ROOT = Join-Path (Get-Location) '.test-runtime/checks'
 dotnet run --project native-winui-tests/VitanCut.CoreChecks.csproj -c Release
 ```
 
-Готовая release-сборка находится в `release/1.2.15/`.
-
 Для локальной portable-упаковки:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File native-winui/package-portable.ps1 -Version 1.2.15
+powershell -ExecutionPolicy Bypass -File native-winui/package-portable.ps1 -Version 1.3.23
 ```
 
 ## Публикация обновления
