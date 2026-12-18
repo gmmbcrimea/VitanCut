@@ -84,7 +84,16 @@ public sealed class WindowShelfController(Window owner, StackPanel panel, Border
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, UiText.Get("Открыть") + ": " + window.Title);
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(close, UiText.Get("Закрыть") + ": " + window.Title);
             open.Click += (_, _) => Restore();
-            close.Click += (_, _) => { if (!_closed) _window.Close(); };
+            close.Click += (_, _) =>
+            {
+                if (_closed) return;
+                if (_window is Views.ProductWindow product)
+                {
+                    Restore();
+                    product.RequestEditorClose();
+                }
+                else _window.Close();
+            };
             var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Center };
             actions.Children.Add(open); actions.Children.Add(close);
             var content = new StackPanel { Spacing = 4 };

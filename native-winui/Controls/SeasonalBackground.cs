@@ -27,6 +27,24 @@ internal sealed class SeasonalBackground : IDisposable
 
     internal void ResetSnowBrush() => previousPointer = null;
 
+    internal void RemoveHiddenSnow()
+    {
+        static bool Hidden(DependencyObject owner)
+        {
+            for (DependencyObject? node = owner; node is not null; node = VisualTreeHelper.GetParent(node))
+                if (node is UIElement { Visibility: Visibility.Collapsed }) return true;
+            return false;
+        }
+
+        foreach (var key in caps.Keys.Where(key => !key.Owner.IsLoaded || Hidden(key.Owner)).ToArray())
+        {
+            var cap = caps[key];
+            overlay.Children.Remove(cap.Shape);
+            orderedCaps.Remove(cap);
+            caps.Remove(key);
+        }
+    }
+
     internal void BrushSnow(Point point)
     {
         if (season != "winter") return;

@@ -34,6 +34,9 @@ public sealed partial class ProductWindow : Window
     private readonly List<NumberBox> _fixedValueBoxes = [];
     private bool _loading = true;
     private bool _saving;
+    private bool _allowEditorClose;
+    private bool _closePromptOpen;
+    private string? _openedProductSnapshot;
     private bool _editorClosed;
     private bool _updatingStickyDetailActions;
     private bool _stickyDetailUpdateQueued;
@@ -292,6 +295,13 @@ public sealed partial class ProductWindow : Window
         UpdateResponsiveLayout();
         UpdateSummary(reconcileRows: true);
         InitializeUndo();
+        _openedProductSnapshot = System.Text.Json.JsonSerializer.Serialize(_sourceProduct);
+        AppWindow.Closing += (_, args) =>
+        {
+            if (_allowEditorClose) return;
+            args.Cancel = true;
+            DispatcherQueue.TryEnqueue(RequestEditorClose);
+        };
     }
 
     private void ConfigureMinimumWindowSize()
@@ -546,7 +556,7 @@ public sealed partial class ProductWindow : Window
             }
             TraceMaterial("product.save-dispatched", outcome: ProductSaved is null ? "no-handler" : "handler-returned",
                 value: savedProduct.Details.Count(detail => !string.IsNullOrEmpty(detail.MaterialId)));
-            Close();
+            CloseEditor();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
@@ -558,6 +568,41 @@ public sealed partial class ProductWindow : Window
     }
     private void CancelClick(object sender, RoutedEventArgs e)
     {
+        RequestEditorClose();
+    }
+
+    internal async void RequestEditorClose()
+    {
+        if (_editorClosed || _saving || _closePromptOpen || _materialPickerOpen || _confirmingDetailDelete) return;
+        if (UndoKeys.InputOwner(Root.XamlRoot) is not null) FocusEditorAnchor();
+        SaveProductFields();
+        if (_openedProductSnapshot == System.Text.Json.JsonSerializer.Serialize(_sourceProduct))
+        {
+            CloseEditor();
+            return;
+        }
+        if (Root.XamlRoot is not { } root) return;
+        _closePromptOpen = true;
+        try
+        {
+            var dialog = new ContentDialog
+            {
+                XamlRoot = root, RequestedTheme = Root.ActualTheme, Title = UiText.Get("Несохранённые изменения"),
+                Content = UiText.Get("В изделии есть несохранённые изменения."),
+                PrimaryButtonText = UiText.Get("Сохранить"), SecondaryButtonText = UiText.Get("Не сохранять"),
+                CloseButtonText = UiText.Get("Остаться"), DefaultButton = ContentDialogButton.Close
+            };
+            var result = await dialog.ShowAsync();
+            if (_editorClosed) return;
+            if (result == ContentDialogResult.Primary) SaveClick(Root, new RoutedEventArgs());
+            else if (result == ContentDialogResult.Secondary) CloseEditor();
+        }
+        finally { _closePromptOpen = false; }
+    }
+
+    private void CloseEditor()
+    {
+        _allowEditorClose = true;
         Close();
     }
 

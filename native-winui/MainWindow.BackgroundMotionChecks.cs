@@ -104,7 +104,12 @@ public sealed partial class MainWindow
                 Check(scene.SnowyButtons > 0, "Falling flakes deposit persistent snow on visible buttons");
                 Check(scene.HasSurface(ProjectsTabButton), "Selected visible button catches snow");
                 Check(!scene.HasSurface(AddCatalogProductButton), "Hidden catalog button cannot collect snow");
+                Check(scene.HasSurface(CreateProjectButton), "Visible project command has a snow surface before navigation");
                 await Capture("winter");
+                ShowTab("materials");
+                Check(!scene.HasSurface(CreateProjectButton) && scene.HasSurface(ProjectsTabButton),
+                    "Tab switch immediately clears hidden snow but preserves permanent navigation snow");
+                ShowTab("projects");
                 var originalTheme = App.Preferences.Current.Theme;
                 foreach (var theme in new[] { "dark", "light" })
                 {

@@ -79,8 +79,13 @@ public sealed partial class MainWindow
         if (_seasonAccent) SettingsTabButton.Background = contrast;
         else SettingsTabButton.ClearValue(Control.BackgroundProperty);
         ((SolidColorBrush)Root.Resources["MainOnAccent"]).Color = _seasonAccent ? Microsoft.UI.Colors.Black : ((SolidColorBrush)app["AppOnAccentBrush"]).Color;
-        ((SolidColorBrush)Root.Resources["ListViewItemSelectionIndicatorBrush"]).Color = accent;
-        ((SolidColorBrush)Root.Resources["ListViewItemBackgroundSelected"]).Color = Windows.UI.Color.FromArgb(38, accent.R, accent.G, accent.B);
+        foreach (var key in new[] { "ListViewItemSelectionIndicatorBrush", "ListViewItemSelectionIndicatorPointerOverBrush",
+            "ListViewItemSelectionIndicatorPressedBrush", "ComboBoxItemSelectionIndicatorBrush", "TextControlBorderBrushFocused",
+            "CheckBoxCheckBackgroundFillChecked", "CheckBoxCheckBackgroundFillCheckedPointerOver", "CheckBoxCheckBackgroundFillCheckedPressed",
+            "CheckBoxCheckBackgroundStrokeChecked", "CheckBoxCheckBackgroundStrokeCheckedPointerOver", "CheckBoxCheckBackgroundStrokeCheckedPressed" })
+            ((SolidColorBrush)Root.Resources[key]).Color = accent;
+        foreach (var key in new[] { "ListViewItemBackgroundSelected", "ListViewItemBackgroundSelectedPointerOver", "ListViewItemBackgroundSelectedPressed" })
+            ((SolidColorBrush)Root.Resources[key]).Color = Windows.UI.Color.FromArgb(38, accent.R, accent.G, accent.B);
         MetricTotalCard.Background = (Brush)(_seasonAccent ? Root.Resources["MainAccent"] : app["AccentSurfaceBrush"]);
         foreach (var button in new[] { CreateProjectButton, AddCustomerButton, CreateCatalogGroupButton, AddCatalogProductButton, AddMaterialButton })
             button.Style = MainActionStyle;

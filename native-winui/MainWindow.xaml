@@ -17,6 +17,18 @@
       <SolidColorBrush x:Key="MainOnAccent" Color="Black"/>
       <SolidColorBrush x:Key="ListViewItemSelectionIndicatorBrush" Color="White"/>
       <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="#26FFFFFF"/>
+      <SolidColorBrush x:Key="ListViewItemSelectionIndicatorPointerOverBrush" Color="White"/>
+      <SolidColorBrush x:Key="ListViewItemSelectionIndicatorPressedBrush" Color="White"/>
+      <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="#26FFFFFF"/>
+      <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="#26FFFFFF"/>
+      <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="White"/>
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="White"/>
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="White"/>
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="White"/>
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="White"/>
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="White"/>
+      <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" Color="White"/>
+      <SolidColorBrush x:Key="ComboBoxItemSelectionIndicatorBrush" Color="White"/>
       <Style x:Key="MainAccentButtonStyle" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
         <Setter Property="Background" Value="{StaticResource MainAccent}"/>
         <Setter Property="Foreground" Value="{StaticResource MainOnAccent}"/>

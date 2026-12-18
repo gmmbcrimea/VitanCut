@@ -687,6 +687,7 @@ public sealed partial class MainWindow : Window
         if (tab == "settings") { QueueBackgroundOperation(OpenSettingsWindowAsync, "Настройки"); return; }
         var returningToProject = tab == "projects" && ProjectsPage.Visibility != Visibility.Visible;
         _navigation.Show(tab, App.Preferences.Current.AnimationsEnabled);
+        _ambientBackground?.SeasonalScene?.RemoveHiddenSnow();
         ApplyNavigationAccent();
         if (tab != "projects") _priceCheckedProjectId = null;
         else if (returningToProject && SelectedProject is { } project)
@@ -806,11 +807,9 @@ public sealed partial class MainWindow : Window
                 Add("Объединить в группу...", () => MaterialGroupActionBox.SelectedIndex = 1);
             if (_materialSelection.Any(selected => !string.IsNullOrWhiteSpace(selected.Material.Group)))
                 Add("Убрать из группы", () => MaterialGroupActionBox.SelectedIndex = 2);
-            Add("Изменить", () =>
+            Add("Изменить", async () =>
             {
-                _materialPage.SelectMaterial(choice);
-                _ = UpdateMaterialTexturePreviewAsync();
-                MaterialNameBox.Focus(FocusState.Programmatic);
+                if (await SelectMaterialEditorAsync(choice)) MaterialNameBox.Focus(FocusState.Programmatic);
             });
             Add("Удалить", async () => await DeleteMaterialAsync(choice));
         }
@@ -1200,6 +1199,8 @@ public sealed partial class MainWindow : Window
                 RestoreMaterialListSelection(MaterialsList);
                 foreach (var list in DescendantListViews(GroupedMaterialsList))
                     RestoreMaterialListSelection(list);
+                _materialPage.SelectMaterial(saved);
+                _ = UpdateMaterialTexturePreviewAsync();
                 SetMaterialSelection(_materialPage.ChoicesInViewOrder.Where(item =>
                     _materialSelectionModel.SelectedIds.Contains(item.Material.Id)), saved);
                 ShowSuccess(UiText.Get("Материал сохранён"));
@@ -1252,9 +1253,16 @@ public sealed partial class MainWindow : Window
         _loadingMaterials = false;
         _ = UpdateMaterialTexturePreviewAsync();
     }
-    private void MaterialCategoriesSelectionChanged(object sender, SelectionChangedEventArgs e)
+    private async void MaterialCategoriesSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loadingMaterials) return;
+        if (!await CanDiscardMaterialEditsAsync())
+        {
+            _loadingMaterials = true;
+            try { MaterialCategoriesList.SelectedItem = e.RemovedItems.FirstOrDefault(); }
+            finally { _loadingMaterials = false; }
+            return;
+        }
         _loadingMaterials = true;
         _materialPage.OnCategoryChanged();
         ResetMaterialSelection();
@@ -1299,8 +1307,7 @@ public sealed partial class MainWindow : Window
             ?? (sender as ListView)?.SelectedItems.OfType<MaterialChoice>().FirstOrDefault();
         if (editorChoice is { } choice)
         {
-            _materialPage.SelectMaterial(choice);
-            _ = UpdateMaterialTexturePreviewAsync();
+            RequestMaterialEditor(choice);
         }
     }
 
@@ -1362,9 +1369,55 @@ public sealed partial class MainWindow : Window
         var focused = focusChoice ?? _materialSelection.FirstOrDefault();
         if (focused is { } choice)
         {
-            _materialPage.SelectMaterial(choice);
-            _ = UpdateMaterialTexturePreviewAsync();
+            RequestMaterialEditor(choice);
         }
+    }
+
+    private bool _materialDiscardDialogOpen;
+
+    private async Task<bool> CanDiscardMaterialEditsAsync()
+    {
+        if (_materialDiscardDialogOpen) return false;
+        if (!_materialPage.HasUnsavedChanges) return true;
+        if (Root.XamlRoot is not { } root) return false;
+        _materialDiscardDialogOpen = true;
+        try
+        {
+            var dialog = new ContentDialog
+            {
+                XamlRoot = root, RequestedTheme = Root.ActualTheme, Title = UiText.Get("Несохранённые изменения"),
+                Content = UiText.Get("В материале есть несохранённые изменения. Перейти без сохранения?"),
+                PrimaryButtonText = UiText.Get("Не сохранять"), CloseButtonText = UiText.Get("Остаться"),
+                DefaultButton = ContentDialogButton.Close
+            };
+            return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        }
+        finally { _materialDiscardDialogOpen = false; }
+    }
+
+    private async Task<bool> SelectMaterialEditorAsync(MaterialChoice choice)
+    {
+        if (SelectedMaterial?.Material.Id == choice.Material.Id) return true;
+        if (_materialDiscardDialogOpen) return false;
+        if (!await CanDiscardMaterialEditsAsync())
+        {
+            if (SelectedMaterial is { } current)
+            {
+                var choices = VisibleMaterialChoices();
+                _materialSelectionModel.ReplaceSelection([current.Material.Id]);
+                ApplyMaterialSelection(choices, current);
+            }
+            return false;
+        }
+        _materialPage.SelectMaterial(choice);
+        _ = UpdateMaterialTexturePreviewAsync();
+        return true;
+    }
+
+    private async void RequestMaterialEditor(MaterialChoice choice)
+    {
+        try { await SelectMaterialEditorAsync(choice); }
+        catch (InvalidOperationException) when (_shutdownRequested || _shutdownInProgress) { }
     }
 
     private void ResetMaterialSelection()

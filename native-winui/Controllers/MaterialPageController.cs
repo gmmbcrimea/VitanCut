@@ -113,6 +113,25 @@ public sealed class MaterialPageController
         RenderSelected();
     }
 
+    private string? _editorBaseline;
+
+    public bool HasUnsavedChanges => SelectedMaterial is not null && _editorBaseline is not null && _editorBaseline != EditorSnapshot();
+
+    private string EditorSnapshot()
+    {
+        static string Number(NumberBox box) => double.TryParse(box.Text, System.Globalization.NumberStyles.Float | System.Globalization.NumberStyles.AllowThousands,
+            System.Globalization.CultureInfo.CurrentCulture, out var value)
+            ? value.ToString("R", System.Globalization.CultureInfo.InvariantCulture)
+            : string.IsNullOrEmpty(box.Text) ? box.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture) : box.Text;
+        return System.Text.Json.JsonSerializer.Serialize(new
+        {
+            Name = _name.Text.Trim(), Unit = (_unit.SelectedItem as ComboBoxItem)?.Tag,
+            Mode = (_priceMode.SelectedItem as ComboBoxItem)?.Tag, Cost = Number(_cost),
+            Allowance = Number(_wasteAllowance), Length = Number(_sheetLength), Width = Number(_sheetWidth),
+            Roll = Number(_rollLength), TextureDirection = _texture.IsChecked, EdgeBanding = _edgeBanding.IsChecked
+        });
+    }
+
     public void RenderSelected()
     {
         _priceConversion.BeginLoad();
@@ -143,6 +162,7 @@ public sealed class MaterialPageController
         {
             _priceConversion.EndLoad((_unit.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "pc",
                 (_priceMode.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "unit");
+            _editorBaseline = EditorSnapshot();
         }
     }
 
