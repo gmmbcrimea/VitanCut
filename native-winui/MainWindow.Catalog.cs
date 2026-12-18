@@ -52,8 +52,12 @@ public sealed partial class MainWindow
     private void CatalogTargetDragLeave(object sender, DragEventArgs e) => HighlightCatalogDropTarget(CatalogDropContainer(e));
     private Flyout CreateProjectCatalogPicker(Project project)
     {
-        var flyout = new Flyout();
-        var panel = new StackPanel { Spacing = 8, Width = Math.Max(240, Math.Min(400, Root.ActualWidth - 80)) };
+        var theme = Root.ActualTheme;
+        var presenterStyle = new Style(typeof(FlyoutPresenter));
+        presenterStyle.Setters.Add(new Setter(FrameworkElement.RequestedThemeProperty, theme));
+        presenterStyle.Setters.Add(new Setter(Control.BackgroundProperty, Application.Current.Resources["FloatingSurfaceBrush"]));
+        var flyout = new Flyout { FlyoutPresenterStyle = presenterStyle };
+        var panel = new StackPanel { RequestedTheme = theme, Spacing = 8, Width = Math.Max(240, Math.Min(400, Root.ActualWidth - 80)) };
         var create = new Button { Content = UiText.Get("Новое изделие"), HorizontalAlignment = HorizontalAlignment.Stretch };
         create.Click += (_, _) => { flyout.Hide(); OpenProductWindow(project, null); };
         panel.Children.Add(create);

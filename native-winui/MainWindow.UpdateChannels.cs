@@ -71,9 +71,12 @@ public sealed partial class MainWindow
         release.Checked += (_, _) => SelectChannel("release");
         preview.Checked += (_, _) => SelectChannel("preview");
         panel.Children.Add(channel); panel.Children.Add(description);
-        _hotfixReminder = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
-        _hotfixReminder.Tick += async (_, _) => { if (_pendingHotfix is { } update) await PromptHotfixAsync(update); };
-        Closed += (_, _) => _hotfixReminder.Stop();
+        if (_hotfixReminder is null)
+        {
+            _hotfixReminder = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
+            _hotfixReminder.Tick += async (_, _) => { if (_pendingHotfix is { } update) await PromptHotfixAsync(update); };
+            Closed += (_, _) => _hotfixReminder.Stop();
+        }
         return hotfix;
     }
 

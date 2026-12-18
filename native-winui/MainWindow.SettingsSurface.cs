@@ -7,7 +7,7 @@ namespace VitanCut.WinUI;
 
 public sealed partial class MainWindow
 {
-    private readonly SettingsSurface _settingsSurface = new();
+    private SettingsSurface _settingsSurface = new();
     private Grid SettingsPage => _settingsSurface.SettingsPage;
     private Grid SettingsColumnsHost => _settingsSurface.SettingsColumnsHost;
     private StackPanel SettingsLeftColumn => _settingsSurface.SettingsLeftColumn;

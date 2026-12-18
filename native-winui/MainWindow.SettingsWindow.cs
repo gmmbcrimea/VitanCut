@@ -7,12 +7,25 @@ namespace VitanCut.WinUI;
 public sealed partial class MainWindow
 {
     private SettingsWindow? _settingsWindow;
+    private bool _settingsSurfaceUsed;
     private XamlRoot? SettingsDialogRoot => _settingsWindow?.DialogRoot ?? Root.XamlRoot;
 
     private Task OpenSettingsWindowAsync()
     {
-        LoadSettings();
         if (_settingsWindow is not null) { _childWindows.Activate(_settingsWindow); return Task.CompletedTask; }
+        if (_settingsSurfaceUsed)
+        {
+            // Controls previously attached to a settings window can retain its XamlRoot.
+            _settingsSurface = new();
+            _settingsPage = CreateSettingsPageController();
+            BindSettingsSurface();
+            ConfigureCloudSurface();
+            ConfigureUpdateSurface();
+            if (App.Updates.LastCheck is { } update) RefreshUpdateSurface(update);
+            ApplyMainAccent();
+        }
+        _settingsSurfaceUsed = true;
+        LoadSettings();
         foreach (var section in new FrameworkElement[] { AppearancePanel, ProductSettingsPanel, CuttingPanel, DetailingPanel })
             SettingsLeftColumn.Children.Remove(section);
         DatabasePanel.Children.Remove(_updateCard);
@@ -21,7 +34,6 @@ public sealed partial class MainWindow
         static FrameworkElement Detach(FrameworkElement element)
         {
             if (element.Parent is Panel panel) panel.Children.Remove(element);
-            element.XamlRoot = null;
             return element;
         }
         var sections = new SettingsWindow.Section[]

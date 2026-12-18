@@ -32,7 +32,7 @@ public sealed partial class MainWindow : Window
     private readonly MaterialPageController _materialPage;
     private readonly CatalogPageController _catalogPage;
     private readonly NavigationController _navigation;
-    private readonly SettingsPageController _settingsPage;
+    private SettingsPageController _settingsPage;
     private readonly DialogService _dialogs;
     private readonly ProductWindowCoordinator _productWindows;
     private readonly DatabaseTransferController _databaseTransfer;
@@ -122,10 +122,7 @@ public sealed partial class MainWindow : Window
             ("customers", CustomersPage, CustomersTabButton, false),
             ("materials", MaterialsPage, MaterialsTabButton, false),
             ("catalog", CatalogPage, CatalogTabButton, false));
-        _settingsPage = new SettingsPageController(
-            ContentHost, ThemeSelector, AccentSelector, InterfaceScaleSelector, AnimationsSwitch, CutExportFormatBox, DetailingExportFormatBox, CutTrimBox, CutGapBox,
-            AppearancePanel, CuttingPanel, DetailingPanel, DatabasePanel,
-            ProjectsPage, CustomersPage, MaterialsPage, CatalogPage, SettingsPage);
+        _settingsPage = CreateSettingsPageController();
         _dialogs = new DialogService(() => _settingsWindow is { IsActive: true } settings ? settings.DialogRoot : Root.XamlRoot,
             App.Catalog, () => WindowNative.GetWindowHandle(_settingsWindow is { IsActive: true } settings ? settings : this));
         _windowShelf = new WindowShelfController(this, WindowCardsPanel, WindowCardsSurface);
@@ -179,6 +176,11 @@ public sealed partial class MainWindow : Window
         ShowTab("projects");
         _windowPlacement.Restore(WindowNative.GetWindowHandle(this));
     }
+
+    private SettingsPageController CreateSettingsPageController() => new(
+        ContentHost, ThemeSelector, AccentSelector, InterfaceScaleSelector, AnimationsSwitch, CutExportFormatBox, DetailingExportFormatBox, CutTrimBox, CutGapBox,
+        AppearancePanel, CuttingPanel, DetailingPanel, DatabasePanel,
+        ProjectsPage, CustomersPage, MaterialsPage, CatalogPage, SettingsPage);
 
     private void ConfigureTopNavigation()
     {

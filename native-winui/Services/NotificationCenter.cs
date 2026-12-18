@@ -62,7 +62,7 @@ public sealed class NotificationOverlay : Grid
         {
             Padding = new Thickness(14, 11, 14, 11),
             CornerRadius = new CornerRadius(6),
-            Background = (Brush)Application.Current.Resources["PanelSurfaceBrush"],
+            Background = (Brush)Application.Current.Resources["FloatingSurfaceBrush"],
             BorderBrush = (Brush)Application.Current.Resources["PanelStrokeBrush"],
             BorderThickness = new Thickness(1),
             Child = body,
@@ -87,8 +87,11 @@ public sealed class NotificationOverlay : Grid
         AutomationProperties.SetLiveSetting(_toast, AutomationLiveSetting.Polite);
 
         _historyList = new StackPanel { Spacing = 10 };
+        var presenter = new Style(typeof(FlyoutPresenter));
+        presenter.Setters.Add(new Setter(Control.BackgroundProperty, Application.Current.Resources["FloatingSurfaceBrush"]));
         _historyFlyout = new Flyout
         {
+            FlyoutPresenterStyle = presenter,
             Placement = FlyoutPlacementMode.TopEdgeAlignedRight,
             ShouldConstrainToRootBounds = true,
             Content = new Border
@@ -97,7 +100,7 @@ public sealed class NotificationOverlay : Grid
                 MaxHeight = 460,
                 Padding = new Thickness(16),
                 CornerRadius = new CornerRadius(8),
-                Background = (Brush)Application.Current.Resources["PanelSurfaceBrush"],
+                Background = (Brush)Application.Current.Resources["FloatingSurfaceBrush"],
                 BorderBrush = (Brush)Application.Current.Resources["PanelStrokeBrush"],
                 BorderThickness = new Thickness(1),
                 Child = new ScrollViewer
