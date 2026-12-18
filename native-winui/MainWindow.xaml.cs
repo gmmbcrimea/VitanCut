@@ -1752,12 +1752,19 @@ public sealed partial class MainWindow : Window
     private bool _buildingCut;
     private void ProjectProductUnitCostLoaded(object sender, RoutedEventArgs e)
     {
-        if (sender is not TextBlock { Tag: Product product } text || SelectedProject is not { } project) return;
-        var cost = Calculator.ProductUnitCost(App.State, project, product);
-        text.Text = UiText.Format($"{Calculator.Number(cost)} руб.");
-        var label = UiText.Get("Цена за единицу") + ": " + text.Text;
-        ToolTipService.SetToolTip(text, label);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(text, label);
+        if (sender is not Grid { Tag: Product product } prices || SelectedProject is not { } project) return;
+        var (material, withPayroll) = Calculator.ProductUnitPrices(App.State, project, product);
+        SetPrice((StackPanel)prices.Children[0], material);
+        SetPrice((StackPanel)prices.Children[1], withPayroll);
+
+        static void SetPrice(StackPanel cell, double amount)
+        {
+            var value = (TextBlock)cell.Children[1];
+            value.Text = UiText.Format($"{Calculator.Number(amount)} руб.");
+            var label = ((TextBlock)cell.Children[0]).Text + ": " + value.Text;
+            ToolTipService.SetToolTip(cell, label);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(value, label);
+        }
     }
 
     private async void ProductThumbnailLoaded(object sender, RoutedEventArgs e)
@@ -2161,7 +2168,7 @@ public sealed partial class MainWindow : Window
             ProjectPanel.Visibility == Visibility.Visible)
         {
             var stackLists = ProjectDetailPane.ActualWidth > 0 && ProjectDetailPane.ActualWidth < 850;
-            ProjectWorkListsGrid.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
+            ProjectWorkListsGrid.ColumnDefinitions[0].Width = new GridLength(stackLists ? 1 : 3, GridUnitType.Star);
             ProjectWorkListsGrid.ColumnDefinitions[1].Width = stackLists ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
             ProjectWorkListsGrid.RowDefinitions[1].Height = stackLists ? GridLength.Auto : new GridLength(0);
             Grid.SetColumn(PayrollPanel, stackLists ? 0 : 1);

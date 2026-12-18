@@ -51,7 +51,10 @@ public static class Calculator
         return new Totals(area, raw, cost, 0, cost);
     }
 
-    public static double ProductUnitCost(AppState state, Project project, Product product)
+    public static double ProductUnitCost(AppState state, Project project, Product product) =>
+        ProductUnitPrices(state, project, product).WithPayroll;
+
+    public static (double Material, double WithPayroll) ProductUnitPrices(AppState state, Project project, Product product)
     {
         var materialCost = 0d;
         var area = 0d;
@@ -61,9 +64,11 @@ public static class Calculator
             materialCost += calc.Cost;
             area += calc.Area;
         }
-        var areaRate = project.Payrolls.Where(row => row.Mode != "fixed").Sum(row => row.Rate);
-        return materialCost + area * areaRate;
+        return (materialCost, AddAreaPayroll(project, materialCost, area));
     }
+
+    public static double AddAreaPayroll(Project project, double materialCost, double area) =>
+        materialCost + area * project.Payrolls.Where(row => row.Mode != "fixed").Sum(row => row.Rate);
 
     public static Totals Project(AppState state, Project project)
     {

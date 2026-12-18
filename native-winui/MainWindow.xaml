@@ -263,7 +263,7 @@
 
                 <Grid x:Name="ProjectWorkListsGrid" ColumnSpacing="16" RowSpacing="12" MaxHeight="540">
                   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="0"/></Grid.RowDefinitions>
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                 <Grid RowSpacing="10" MinHeight="360">
                   <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -299,7 +299,7 @@
                               <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="140" />
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="124" />
                               </Grid.ColumnDefinitions>
                               <Image Width="56" Height="56" Stretch="Uniform" Tag="{x:Bind Image}" Loaded="ProductThumbnailLoaded" />
@@ -314,9 +314,17 @@
                                            AutomationProperties.Name="Количество изделий" l10n:UiLocalization.Properties="AutomationProperties.Name"/>
                                 <TextBlock Text="шт." Opacity="0.72" VerticalAlignment="Center" l10n:UiLocalization.Properties="Text" />
                               </StackPanel>
-                              <TextBlock Grid.Column="2" Tag="{x:Bind}" Loaded="ProjectProductUnitCostLoaded"
-                                         VerticalAlignment="Center" HorizontalAlignment="Right" TextAlignment="Right"
-                                         FontWeight="SemiBold" MaxWidth="150" TextTrimming="CharacterEllipsis" />
+                              <Grid Grid.Column="2" Tag="{x:Bind}" Loaded="ProjectProductUnitCostLoaded" VerticalAlignment="Center" ColumnSpacing="10">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="106"/><ColumnDefinition Width="106"/></Grid.ColumnDefinitions>
+                                <StackPanel Spacing="2">
+                                  <TextBlock Text="Себестоимость" Style="{StaticResource MutedTextBlockStyle}" TextTrimming="CharacterEllipsis" l10n:UiLocalization.Properties="Text"/>
+                                  <TextBlock TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="2">
+                                  <TextBlock Text="С ЗП за шт." Style="{StaticResource MutedTextBlockStyle}" TextTrimming="CharacterEllipsis" l10n:UiLocalization.Properties="Text"/>
+                                  <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                              </Grid>
                             </Grid>
                           </DataTemplate>
                         </ListView.ItemTemplate>

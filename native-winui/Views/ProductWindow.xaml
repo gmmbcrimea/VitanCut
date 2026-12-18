@@ -35,6 +35,10 @@
         <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
           <TextBlock x:Name="SummaryAreaText" FontWeight="SemiBold" VerticalAlignment="Center" />
           <TextBlock x:Name="SummaryCostText" VerticalAlignment="Center" />
+          <StackPanel x:Name="SummaryUnitPrice" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <TextBlock Text="С ЗП за шт." Style="{StaticResource MutedTextBlockStyle}" VerticalAlignment="Center" l10n:UiLocalization.Properties="Text"/>
+            <TextBlock x:Name="SummaryUnitPriceText" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          </StackPanel>
         </StackPanel>
       </Border>
     </Grid>

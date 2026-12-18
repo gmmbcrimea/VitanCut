@@ -218,6 +218,8 @@ public sealed partial class ProductWindow
         }
         SummaryAreaText.Text = UiText.Format($"{Calculator.Number(area)} м²");
         SummaryCostText.Text = Calculator.Money(cost);
+        SummaryUnitPrice.Visibility = _catalogEditor ? Visibility.Collapsed : Visibility.Visible;
+        SummaryUnitPriceText.Text = Calculator.Money(Calculator.AddAreaPayroll(_project, cost / quantity, area / quantity));
         RefreshFormulaLabels();
         CaptureProductUndo();
     }

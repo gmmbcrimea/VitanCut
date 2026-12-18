@@ -20,6 +20,8 @@ internal static class ProductUnitCostChecks
         var project = new Project { Products = [product], Payrolls = [new Payroll { Mode = "area", Rate = 500 },
             new Payroll { Mode = "area", Rate = 100 }, new Payroll { Mode = "fixed", Amount = 1000, Rate = 9999 }] };
         state.Database.Projects.Add(project);
+        check(Calculator.ProductUnitPrices(state, project, product) == (210d, 1110d),
+            "Product price columns distinguish material cost from cost including the area payroll");
         check(Calculator.ProductUnitCost(state, project, product) == 1110,
             "Unit price includes all materials plus all square-meter payroll rates for one product area");
         check(Calculator.ProductUnitCost(state, project, product) * product.Qty + 1000 == Calculator.Project(state, project).Cost,
