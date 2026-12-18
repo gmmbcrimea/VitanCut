@@ -205,6 +205,52 @@ public sealed class CatalogService(AppState state)
         SaveProduct(targetCounterparty, null, copy);
     }
 
+    public (Product? Existing, bool Identical) FindProjectProductMatch(string counterparty, Product source)
+    {
+        var matches = GetProducts(counterparty)
+            .Where(item => string.Equals(item.Name.Trim(), source.Name.Trim(), StringComparison.CurrentCultureIgnoreCase)).ToList();
+        var identical = matches.FirstOrDefault(item => SameDetails(item, source));
+        return identical is not null ? (identical, true) :
+            (matches.FirstOrDefault(item => item.Id == source.SourceCatalogProductId) ?? matches.FirstOrDefault(), false);
+    }
+
+    public void SaveProjectProduct(string counterparty, Product source, Product? replace, bool renameCopy = false)
+    {
+        var copy = CloneForCatalog(source);
+        if (renameCopy)
+        {
+            var names = GetProducts(counterparty).Select(item => item.Name.Trim()).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
+            for (var n = 2; ; n++)
+            {
+                copy.Name = $"{source.Name.Trim()} ({n})";
+                if (!names.Contains(copy.Name)) break;
+            }
+        }
+        SaveProduct(counterparty, replace, copy);
+    }
+
+    private static bool SameDetails(Product a, Product b)
+    {
+        if (a.Details.Count != b.Details.Count || a.Length != b.Length || a.Depth != b.Depth ||
+            a.Height != b.Height || a.HasLegs != b.HasLegs || a.LegHeight != b.LegHeight ||
+            !a.FixedSizes.Select(s => (s.Name, s.Value)).SequenceEqual(b.FixedSizes.Select(s => (s.Name, s.Value)))) return false;
+        static Dictionary<string, string> Positions(Product product) => product.Details
+            .Select((detail, index) => (detail.Id, Key: $"detail{index}"))
+            .ToDictionary(item => item.Id, item => item.Key, StringComparer.OrdinalIgnoreCase);
+        var aIds = Positions(a);
+        var bIds = Positions(b);
+        return a.Details.Zip(b.Details).All(pair =>
+        {
+            var (x, y) = pair;
+            return x.Name.Trim() == y.Name.Trim() && x.Qty == y.Qty && x.Type == y.Type && x.MaterialId == y.MaterialId &&
+                x.AllowRotation == y.AllowRotation && x.IsGeneratedEdgeBand == y.IsGeneratedEdgeBand && x.IsGeneratedLeg == y.IsGeneratedLeg &&
+                FormulaEvaluator.RemapReferences(x.LengthExpr, aIds).Trim() == FormulaEvaluator.RemapReferences(y.LengthExpr, bIds).Trim() &&
+                FormulaEvaluator.RemapReferences(x.WidthExpr, aIds).Trim() == FormulaEvaluator.RemapReferences(y.WidthExpr, bIds).Trim() &&
+                x.EdgeBands.Select(e => (e.Side, e.MaterialId, e.Type)).Order().SequenceEqual(
+                    y.EdgeBands.Select(e => (e.Side, e.MaterialId, e.Type)).Order());
+        });
+    }
+
     private static Product CloneForCatalog(Product source)
     {
         var copy = JsonSerializer.Deserialize<Product>(JsonSerializer.Serialize(source))

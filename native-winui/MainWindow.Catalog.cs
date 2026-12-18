@@ -11,6 +11,38 @@ namespace VitanCut.WinUI;
 
 public sealed partial class MainWindow
 {
+    private async Task AddProjectProductToCatalogAsync(Project project, Product product)
+    {
+        try
+        {
+            var (existing, identical) = App.Catalog.FindProjectProductMatch(project.Counterparty, product);
+            if (identical)
+            {
+                await _dialogs.ShowMessageAsync(UiText.Get("Добавить в каталог"), UiText.Get("Такое идентичное изделие уже есть в каталоге."));
+                return;
+            }
+            var copy = false;
+            if (existing is not null)
+            {
+                var dialog = new ContentDialog
+                {
+                    XamlRoot = Root.XamlRoot, RequestedTheme = Root.ActualTheme,
+                    Title = UiText.Get("Изделие уже есть в каталоге"),
+                    Content = UiText.Get("Новая версия изделия отличается. Заменить изделие или создать копию?"),
+                    PrimaryButtonText = UiText.Get("Заменить"),
+                    SecondaryButtonText = UiText.Get("Создать копию"),
+                    CloseButtonText = UiText.Get("Отмена"), DefaultButton = ContentDialogButton.Close
+                };
+                var result = await dialog.ShowAsync();
+                if (result == ContentDialogResult.None) return;
+                copy = result == ContentDialogResult.Secondary;
+            }
+            App.Catalog.SaveProjectProduct(project.Counterparty, product, copy ? null : existing, renameCopy: copy);
+            ShowSuccess(UiText.Get("Скопировано успешно"));
+        }
+        catch (Exception error) { await _dialogs.ShowMessageAsync(UiText.Get("Не удалось сохранить"), error.Message); }
+    }
+
     private void CatalogCounterpartyLabelLoaded(object sender, RoutedEventArgs args)
     {
         if (sender is CounterpartyLabel label) label.ShowLogo = !_catalogPage.GroupMode;

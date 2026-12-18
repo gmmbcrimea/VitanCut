@@ -28,7 +28,20 @@ internal static class ProjectCatalogPickerChecks
             "Catalog picker preserves internal detail formula references");
         check(copy.Details[0].ProjectUnitPrice.HasValue && !first.ProjectUnitPrice.HasValue,
             "Catalog picker captures project prices without modifying the catalog");
+        check(catalog.FindProjectProductMatch("Customer A", copy) == (template, true),
+            "Catalog export detects identical details despite regenerated IDs and project prices");
         copy.Details[0].Name = "Edited side";
+        check(catalog.FindProjectProductMatch("Customer A", copy) == (template, false),
+            "Catalog export detects a changed detail under the same name");
+        catalog.SaveProjectProduct("Customer A", copy, null, renameCopy: true);
+        var catalogCopy = catalog.GetProducts("Customer A").Single(item => item.Id != template.Id);
+        check(catalogCopy.Name == copy.Name + " (2)" && catalogCopy.Details[0].Id != copy.Details[0].Id &&
+            !catalogCopy.Details[0].ProjectUnitPrice.HasValue, "Catalog export creates an independent named copy");
+        catalog.SaveProjectProduct("Customer B", copy, null);
+        var exported = catalog.GetProducts("Customer B").Single();
+        catalog.SaveProjectProduct("Customer B", copy, exported);
+        check(catalog.GetProducts("Customer B").Single().Id == exported.Id,
+            "Replacing the catalog product preserves its catalog identity");
         check(first.Name == "Side" && template.Qty == 7, "Project edits do not change the catalog template");
         var again = projects.AddCatalogProduct(project, template.Id);
         check(again.Id != copy.Id && project.Products.Count == 2, "Repeated catalog selection creates distinct product instances");

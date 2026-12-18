@@ -768,6 +768,8 @@ public sealed partial class MainWindow : Window
             {
                 Add("Изменить", () => OpenProductWindow(project, product));
                 ((MenuFlyoutItem)menu.Items.Last()).IsEnabled = !multiple;
+                Add("Добавить в каталог", async () => await AddProjectProductToCatalogAsync(project, product));
+                ((MenuFlyoutItem)menu.Items.Last()).IsEnabled = !multiple;
                 Add("Удалить", async () => await DeleteSelectedProjectProductsAsync(project,
                     multiple ? selected : [product]));
             }
