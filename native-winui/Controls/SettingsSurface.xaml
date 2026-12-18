@@ -243,12 +243,13 @@
             <StackPanel x:Name="SettingsRightColumn" Grid.Column="1" Spacing="16" x:FieldModifier="internal">
               <StackPanel x:Name="DatabasePanel" Spacing="12" x:FieldModifier="internal">
                 <Border Style="{StaticResource SettingsSectionStyle}" Padding="{StaticResource UiSectionPadding}">
-                  <Grid ColumnSpacing="12" RowSpacing="12">
+                  <Grid x:Name="DatabaseControlsGrid" x:FieldModifier="internal" ColumnSpacing="12" RowSpacing="12">
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="*" />
                       <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
+                      <RowDefinition Height="Auto" />
                       <RowDefinition Height="Auto" />
                       <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>

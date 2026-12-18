@@ -81,5 +81,7 @@
     <Compile Include="../native-winui/Services/ReportFileName.cs" Link="Services/ReportFileName.cs" />
     <Compile Include="../native-winui/Services/DetailRotation.cs" Link="Services/DetailRotation.cs" />
     <Compile Include="../native-winui/Services/DetailOrdering.cs" Link="Services/DetailOrdering.cs" />
+    <Compile Include="../native-winui/Services/ReserveDatabaseStore.cs" Link="Services/ReserveDatabaseStore.cs" />
+    <Compile Include="../native-winui/Services/ReserveDatabaseSync.cs" Link="Services/ReserveDatabaseSync.cs" />
   </ItemGroup>
 </Project>

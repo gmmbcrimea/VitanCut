@@ -63,6 +63,7 @@ public sealed partial class MainWindow
 
     private void BindSettingsSurface()
     {
+        AddReserveSettings();
         _settingsSurface.MaterialPickerOrderBox.SelectionChanged += MaterialPickerOrderChanged;
         _settingsSurface.LanguageBox.SelectionChanged += LanguageChanged;
         _settingsSurface.ThemeSelector.SelectionChanged += ThemeChanged;

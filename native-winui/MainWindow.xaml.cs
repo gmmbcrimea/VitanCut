@@ -160,6 +160,8 @@ public sealed partial class MainWindow : Window
             UpdateResponsiveLayout();
             if (_onlineServicesStarted) return;
             _onlineServicesStarted = true;
+            if (!App.Reserve.Configuration.Enabled)
+                NotificationCenter.Publish("Резервная база данных", "Рекомендуем настроить резервную базу в разделе «База данных».");
             StartBackgroundTimers();
             QueueBackgroundOperation(EnsureCloudHealthTaskAsync, "Фоновая проверка облака");
             await InitializeOnlineServicesAsync();
@@ -442,7 +444,7 @@ public sealed partial class MainWindow : Window
         var cloudOperationInProgress = App.Cloud.IsOperationInProgress;
         _shutdownInProgress = true;
         StopBackgroundTimers();
-        if (!App.Cloud.HasUnsyncedLocalChanges && !cloudOperationInProgress)
+        if (!App.Cloud.HasUnsyncedLocalChanges && !cloudOperationInProgress && !App.Reserve.IsConfigured)
         {
             _shutdownRequested = true;
             return;
@@ -476,6 +478,7 @@ public sealed partial class MainWindow : Window
     {
         var progressWindow = _activeCloudPublishWindow ?? new Views.CloudPublishWindow();
         _activeCloudPublishWindow = progressWindow;
+        progressWindow.PreventUserClose = true;
         progressWindow.Activate();
         AppWindow.Hide();
 
@@ -486,8 +489,21 @@ public sealed partial class MainWindow : Window
         var message = result.Succeeded
             ? "Изменённые данные опубликованы. Приложение можно безопасно закрыть."
             : "Изменения сохранены на этом компьютере и будут отправлены при следующем запуске. " + result.Message;
-        progressWindow.Complete(result.Succeeded, message);
-        await Task.Delay(result.Succeeded ? 900 : 3200);
+        try
+        {
+            if (!result.Succeeded && App.Reserve.IsConfigured)
+                await SaveReserveOnExitAsync(progressWindow);
+            else
+            {
+                progressWindow.Complete(result.Succeeded, message);
+                await Task.Delay(result.Succeeded ? 900 : 3200);
+            }
+        }
+        finally
+        {
+            try { App.Reserve.Dispose(); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
         _shutdownRequested = true;
         progressWindow.Close();
         _activeCloudPublishWindow = null;

@@ -1,0 +1,89 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using VitanCut.WinUI.Models;
+
+namespace VitanCut.WinUI.Services;
+
+internal sealed record ReserveConfiguration(bool Enabled, string Directory);
+
+internal sealed class ReserveDatabaseSync(string dataRoot) : IDisposable
+{
+    private readonly string configPath = Path.Combine(dataRoot, "reserve-settings.json");
+    private ReserveDatabaseStore? store;
+    internal ReserveConfiguration Configuration { get; private set; } = new(false, "");
+    internal bool IsConfigured => Configuration.Enabled && Configuration.Directory.Length > 0;
+    private string CheckpointPrefix => Path.Combine(dataRoot, "reserve-" +
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Configuration.Directory.ToUpperInvariant()))));
+    internal bool IsPending => IsConfigured && File.Exists(CheckpointPrefix + ".pending.json");
+
+    internal void Load()
+    {
+        if (File.Exists(configPath))
+            Configuration = JsonSerializer.Deserialize<ReserveConfiguration>(File.ReadAllText(configPath)) ?? new(false, "");
+    }
+
+    internal void Configure(bool enabled, string directory)
+    {
+        var next = new ReserveConfiguration(enabled, string.IsNullOrWhiteSpace(directory) ? "" : Path.GetFullPath(directory));
+        if (next == Configuration) return;
+        AtomicJsonFile.Write(configPath, JsonSerializer.Serialize(next));
+        Dispose();
+        Configuration = next;
+    }
+
+    internal bool TryAcquire() => IsConfigured && (store ??= ReserveDatabaseStore.TryOpen(Configuration.Directory)) is not null;
+
+    internal void MarkPending() => AtomicJsonFile.Write(CheckpointPrefix + ".pending.json", JsonSerializer.Serialize(DateTimeOffset.UtcNow));
+    internal void ClearPending() => File.Delete(CheckpointPrefix + ".pending.json");
+
+    internal async Task<DateTimeOffset?> UpdateAsync(AppState state, Func<CloudEntityConflict, Task<bool?>>? choose = null)
+    {
+        if (store is not { } target) throw new InvalidOperationException("Reserve database is not locked.");
+        var previous = target.Read();
+        var basePath = CheckpointPrefix + ".baseline.json";
+        var baseline = File.Exists(basePath) ? CloudEntityMerge.DeserializeDatabase(File.ReadAllText(basePath)) : null;
+        var local = state.Database;
+        var map = CloudEntityMerge.Snapshot(local).ToDictionary();
+        if (previous is not null)
+        {
+            var old = baseline is null ? new Dictionary<CloudEntityKey, CloudEntity>() : CloudEntityMerge.Snapshot(baseline);
+            var remote = CloudEntityMerge.Snapshot(previous.Database);
+            foreach (var key in old.Keys.Union(map.Keys).Union(remote.Keys).ToArray())
+            {
+                old.TryGetValue(key, out var before);
+                map.TryGetValue(key, out var here);
+                remote.TryGetValue(key, out var there);
+                if (here == there) continue;
+                CloudEntity? selected;
+                if (baseline is null && (here is null || there is null)) selected = here ?? there;
+                else if (here == before) selected = there;
+                else if (there == before) selected = here;
+                else
+                {
+                    if (choose is null || await choose(new CloudEntityConflict(key, here, there)) is not { } keepLocal)
+                        return null;
+                    selected = keepLocal ? here : there;
+                }
+                if (selected is null) map.Remove(key);
+                else map[key] = selected;
+            }
+        }
+
+        MarkPending();
+        if (previous is not null && !CloudEntityMerge.Snapshot(local).OrderBy(x => (x.Key.Type, x.Key.Id))
+                .SequenceEqual(map.OrderBy(x => (x.Key.Type, x.Key.Id))))
+            state.ReplaceFromCloudSnapshot(CloudEntityMerge.SerializeDatabase(CloudEntityMerge.Restore(map, local.Preferences)));
+        target.Write(state.Database);
+        AtomicJsonFile.Write(basePath, state.CreateCloudSnapshot());
+        ClearPending();
+        return target.Read()!.SavedAt;
+    }
+
+    public void Dispose()
+    {
+        var held = store;
+        store = null;
+        held?.Dispose();
+    }
+}

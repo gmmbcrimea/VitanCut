@@ -1,0 +1,81 @@
+using VitanCut.WinUI.Models;
+using VitanCut.WinUI.Services;
+
+internal static class ReserveDatabaseChecks
+{
+    internal static void Run(Action<bool, string> check, string output)
+    {
+        var folder = Path.Combine(output, "reserve-database");
+        using (var first = ReserveDatabaseStore.TryOpen(folder)!)
+        {
+            check(first.Read() is null, "A new reserve has no snapshot");
+            using var competing = ReserveDatabaseStore.TryOpen(folder);
+            check(competing is null, "A second reserve writer cannot take a live session's lock");
+            first.Write(new Database { Projects = [new Project { Name = "Reserve test" }] });
+        }
+        using var reopened = ReserveDatabaseStore.TryOpen(folder)!;
+        var snapshot = reopened.Read();
+        check(snapshot is { Status: "saved" } && snapshot.SavedAt > DateTimeOffset.UtcNow.AddMinutes(-1) &&
+            snapshot.Database.Projects.Single().Name == "Reserve test",
+            "The released reserve can be reopened and contains a dated database snapshot");
+        reopened.Dispose();
+        RunSyncAsync(check, output).GetAwaiter().GetResult();
+    }
+
+    private static async Task RunSyncAsync(Action<bool, string> check, string output)
+    {
+        var shared = Path.Combine(output, "reserve-shared");
+        AppState Client(string id)
+        {
+            var state = new AppState();
+            state.Load(Path.Combine(output, id, "database.json"));
+            return state;
+        }
+
+        var a = Client("reserve-client-a");
+        var b = Client("reserve-client-b");
+        var local = Path.Combine(output, "reserve-client-a");
+        using var sync = new ReserveDatabaseSync(local);
+        sync.Configure(true, shared);
+        a.Database.Projects.Add(new Project { Id = "a", Name = "Base" });
+        check(sync.TryAcquire() && await sync.UpdateAsync(a) is not null, "Reserve sync publishes the initial snapshot");
+        sync.Dispose();
+
+        using (var external = ReserveDatabaseStore.TryOpen(shared)!)
+        {
+            check(!sync.TryAcquire(), "A busy reserve is not overwritten");
+            sync.MarkPending();
+            b.ReplaceFromCloudSnapshot(CloudEntityMerge.SerializeDatabase(external.Read()!.Database));
+            b.Database.Projects.Add(new Project { Id = "b", Name = "Remote addition" });
+            external.Write(b.Database);
+        }
+        a.Database.Projects.Add(new Project { Id = "c", Name = "Local addition" });
+        using var restarted = new ReserveDatabaseSync(local);
+        restarted.Load();
+        check(restarted.IsPending && restarted.TryAcquire() && await restarted.UpdateAsync(a) is not null &&
+            !restarted.IsPending && a.Database.Projects.Select(x => x.Id).ToHashSet().SetEquals(["a", "b", "c"]),
+            "Restart retries pending writes and merges independent project changes");
+        restarted.Dispose();
+
+        using (var external = ReserveDatabaseStore.TryOpen(shared)!)
+        {
+            var remote = external.Read()!.Database;
+            remote.Projects.Single(x => x.Id == "a").Name = "Remote revision";
+            external.Write(remote);
+        }
+        a.Database.Projects.Single(x => x.Id == "a").Name = "Local revision";
+        restarted.MarkPending();
+        check(restarted.TryAcquire() && await restarted.UpdateAsync(a) is null && restarted.IsPending &&
+            a.Database.Projects.Single(x => x.Id == "a").Name == "Local revision",
+            "Startup leaves a conflict pending without overwriting local edits");
+        var conflicts = new List<CloudEntityKey>();
+        check(await restarted.UpdateAsync(a, conflict => { conflicts.Add(conflict.Key); return Task.FromResult<bool?>(false); }) is not null &&
+            conflicts.SequenceEqual([new CloudEntityKey("project", "a")]) && !restarted.IsPending &&
+            a.Database.Projects.Single(x => x.Id == "a").Name == "Remote revision",
+            "Exit resolves the conflicting element and writes the selected version");
+        restarted.Dispose();
+        using var verified = ReserveDatabaseStore.TryOpen(shared)!;
+        check(verified.Read()!.Database.Projects.Single(x => x.Id == "a").Name == "Remote revision",
+            "Resolved data is persisted in the reserve file");
+    }
+}

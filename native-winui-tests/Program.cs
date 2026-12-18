@@ -39,6 +39,7 @@ ProjectCatalogPickerChecks.Run(Check, output);
 CatalogBrowserChecks.Run(Check, output);
 PayrollChecks.Run(Check, output);
 ProductUnitCostChecks.Run(Check, output);
+ReserveDatabaseChecks.Run(Check, output);
 await CloudHealthChecks.RunAsync(Check, output);
 MaterialPickerJournalChecks.Run(Check, output);
 ProductDetailEditorChecks.Run(Check, output);

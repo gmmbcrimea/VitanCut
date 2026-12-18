@@ -37,6 +37,7 @@ public partial class App : Application
     public static AppPaths Paths { get; } = AppPaths.ForCurrentProcess(AppContext.BaseDirectory);
 #endif
     public static AppState State { get; } = new(Paths);
+    internal static ReserveDatabaseSync Reserve { get; } = new(Paths.DataRoot);
     internal static UiPerformanceLog UiPerformance { get; } = new(Paths.LogsDirectory,
         Paths.IsDevelopment && Environment.GetEnvironmentVariable("VITANCUT_UI_PROFILE") == "1");
     internal static MaterialPickerJournal MaterialPickerTrace { get; } = new(Paths.LogsDirectory);
@@ -78,6 +79,49 @@ public partial class App : Application
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         var commandLine = Environment.GetCommandLineArgs();
+#if VITANCUT_SYNC_WINDOW_REVIEW
+        if (Paths.IsDevelopment && commandLine.Contains("--sync-window-review"))
+        {
+            var review = new CloudPublishWindow();
+            _mainWindow = review;
+            var mode = commandLine.Last();
+            var slot = mode == "pending" ? 0 : mode == "local" ? 2 : 1;
+            var area = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(review.AppWindow.Id,
+                Microsoft.UI.Windowing.DisplayAreaFallback.Primary).WorkArea;
+            if (mode.StartsWith("reserve-", StringComparison.Ordinal))
+            {
+                var index = review.ShowReserveReview(mode);
+                var reviewSize = review.AppWindow.Size;
+                var columns = Math.Clamp(area.Width / (reviewSize.Width + 12), 1, 3);
+                var rows = (5 + columns - 1) / columns;
+                var stepY = Math.Clamp((area.Height - reviewSize.Height) / Math.Max(1, rows - 1), 0, reviewSize.Height + 12);
+                review.AppWindow.Move(new Windows.Graphics.PointInt32(
+                    area.X + Math.Max(0, (area.Width - columns * reviewSize.Width - (columns - 1) * 12) / 2)
+                        + index % columns * (reviewSize.Width + 12),
+                    area.Y + Math.Max(0, (area.Height - reviewSize.Height - (rows - 1) * stepY) / 2)
+                        + index / columns * stepY));
+                review.Activate();
+                return;
+            }
+            var size = review.AppWindow.Size;
+            if (area.Width >= 3 * size.Width + 32)
+                review.AppWindow.Move(new Windows.Graphics.PointInt32(
+                    area.X + (area.Width - 3 * size.Width - 24) / 2 + slot * (size.Width + 12),
+                    area.Y + (area.Height - size.Height) / 2));
+            else
+                review.AppWindow.Move(new Windows.Graphics.PointInt32(
+                    area.X + Math.Max(0, (area.Width - size.Width) * slot / 2),
+                    area.Y + Math.Max(0, (area.Height - size.Height) * slot / 2)));
+            review.Activate();
+            if (mode == "pending") return;
+            await Task.Delay(600);
+            if (review.Content is FrameworkElement { XamlRoot: not null })
+                review.Complete(mode != "local", mode == "local"
+                    ? "Не удалось подключиться к облаку. Изменения сохранены на этом компьютере и будут отправлены при следующем запуске."
+                    : "Изменённые данные опубликованы. Приложение можно безопасно закрыть.");
+            return;
+        }
+#endif
         if (commandLine.Length == 2 && commandLine[1] is CloudHealthTask.CheckArgument or CloudHealthTask.RemoveArgument)
         {
             try
@@ -112,6 +156,7 @@ public partial class App : Application
             await Task.Delay(50);
             if (startupClosed || _mainWindow != startup) return;
             State.Load();
+            await InitializeReserveAsync();
             UiText.Language = UiText.NormalizeLanguage(Preferences.Current.Language);
             startup.RefreshAppearance();
             Cloud.Load();
@@ -121,6 +166,10 @@ public partial class App : Application
             _mainWindow = main;
             main.Activate();
             startup.Close();
+#if VITANCUT_RESERVE_CHECKS
+            await main.CheckReserveWindowsAsync();
+            return;
+#endif
 #if VITANCUT_PRODUCT_ACTIVATION_CHECKS
             await main.CheckProductActivationAsync();
 #endif
@@ -145,6 +194,20 @@ public partial class App : Application
             LogError(error);
             ShowRecovery(error);
             if (!startupClosed) startup?.Close();
+        }
+    }
+
+    private static async Task InitializeReserveAsync()
+    {
+        try
+        {
+            Reserve.Load();
+            if (Reserve.TryAcquire() && Reserve.IsPending)
+                await Reserve.UpdateAsync(State);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException or InvalidOperationException)
+        {
+            LogError(error);
         }
     }
 

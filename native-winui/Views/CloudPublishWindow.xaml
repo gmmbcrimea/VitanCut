@@ -5,18 +5,25 @@
     xmlns:l10n="using:VitanCut.WinUI.Services"
     Title="Vitan-Cut">
   <Window.SystemBackdrop><DesktopAcrylicBackdrop /></Window.SystemBackdrop>
-  <Grid Background="{StaticResource PageSurfaceBrush}" Padding="16">
-    <Border Style="{StaticResource PaneSurfaceStyle}" Padding="16">
-      <StackPanel Spacing="14">
-        <StackPanel Orientation="Horizontal" Spacing="12">
-          <FontIcon x:Name="StatusIcon" Glyph="&#xE895;" FontSize="24" Foreground="{StaticResource AppAccentBrush}" />
-          <StackPanel Spacing="3">
-            <TextBlock x:Name="TitleText" Text="Сохранение в облако" Style="{StaticResource CardTitleTextBlockStyle}"  l10n:UiLocalization.Properties="Text"/>
-            <TextBlock x:Name="StatusText" AutomationProperties.LiveSetting="Polite" Text="Публикуем изменённые данные в Supabase..." Style="{StaticResource MutedTextBlockStyle}" TextWrapping="Wrap" MaxWidth="380"  l10n:UiLocalization.Properties="Text"/>
-          </StackPanel>
-        </StackPanel>
-        <ProgressBar x:Name="Progress" AutomationProperties.Name="Сохранение данных в облако" IsIndeterminate="True" Height="8" HorizontalAlignment="Stretch" Margin="0,4,0,0"  l10n:UiLocalization.Properties="AutomationProperties.Name"/>
-      </StackPanel>
-    </Border>
+  <Grid Background="{StaticResource PageSurfaceBrush}">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="36"/>
+      <RowDefinition Height="*"/>
+    </Grid.RowDefinitions>
+    <Grid x:Name="TitleBar" Background="Transparent">
+      <TextBlock Text="Vitan-Cut" Margin="16,0,0,0" VerticalAlignment="Center"/>
+    </Grid>
+    <StackPanel x:Name="StatusContent" Grid.Row="1" Spacing="10" VerticalAlignment="Center"
+                HorizontalAlignment="Stretch" Margin="24,8,24,16" MaxWidth="380">
+      <FontIcon x:Name="StatusIcon" Glyph="&#xE895;" FontSize="32" HorizontalAlignment="Center" Foreground="{StaticResource AppAccentBrush}"/>
+      <TextBlock x:Name="TitleText" Text="Сохранение в облако" Style="{StaticResource CardTitleTextBlockStyle}"
+                 TextAlignment="Center" TextWrapping="Wrap" l10n:UiLocalization.Properties="Text"/>
+      <TextBlock x:Name="StatusText" AutomationProperties.LiveSetting="Polite" Text="Публикуем изменённые данные в Supabase..."
+                 Style="{StaticResource MutedTextBlockStyle}" TextAlignment="Center" TextWrapping="Wrap" l10n:UiLocalization.Properties="Text"/>
+      <ProgressBar x:Name="Progress" AutomationProperties.Name="Сохранение данных в облако" IsIndeterminate="True"
+                   Height="8" HorizontalAlignment="Stretch" Margin="20,4,20,0" l10n:UiLocalization.Properties="AutomationProperties.Name"/>
+      <StackPanel x:Name="ReserveActions" Orientation="Horizontal" HorizontalAlignment="Center"
+                  Margin="0,10,0,0" Spacing="8" Visibility="Collapsed"/>
+    </StackPanel>
   </Grid>
 </Window>

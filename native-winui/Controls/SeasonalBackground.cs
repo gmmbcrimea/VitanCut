@@ -40,7 +40,14 @@ internal sealed class SeasonalBackground : IDisposable
 
         // The overlay does not move with native scrolling; invalidate these ledges immediately.
         foreach (var key in caps.Keys.Where(key => IsInside(key.Owner, scroll)).ToArray())
+        {
+            var cap = caps[key];
+            var stride = Math.Max(1, cap.Height.Length / 8);
+            for (var i = 0; i < cap.Height.Length && looseSnow.Count < 48; i += stride)
+                if (cap.Height[i] > .2)
+                    ShedFlake(cap.Bounds.Left + cap.Bounds.Width * i / (cap.Height.Length - 1), cap.Bounds.Top - cap.Height[i], 0);
             RemoveCap(key);
+        }
         if (!args.IsIntermediate) nextScan = 0;
     }
 
@@ -96,17 +103,22 @@ internal sealed class SeasonalBackground : IDisposable
                 var sx = x - from.X - dx * t;
                 var sy = y - from.Y - dy * t;
                 if (sx * sx + sy * sy > radius * radius) continue;
-                cap.Height[i] = 0;
+                cap.Height[i] = cap.Target[i] = 0;
                 cap.Dirty = true;
-                if (looseSnow.Count >= 48) continue;
-                var size = 2 + random.NextDouble() * 2;
-                var flake = new Ellipse { Width = size, Height = size, Fill = new SolidColorBrush(Microsoft.UI.Colors.White) };
-                Canvas.SetLeft(flake, x);
-                Canvas.SetTop(flake, y);
-                looseSnow.Add((flake, x, y, lastTime, Math.Clamp(dx * 3, -95, 95) + random.Next(-24, 25)));
-                overlay.Children.Add(flake);
+                ShedFlake(x, y, dx);
             }
         }
+    }
+
+    private void ShedFlake(double x, double y, double dx)
+    {
+        if (looseSnow.Count >= 48) return;
+        var size = 2 + random.NextDouble() * 2;
+        var flake = new Ellipse { Width = size, Height = size, Fill = new SolidColorBrush(Microsoft.UI.Colors.White) };
+        Canvas.SetLeft(flake, x);
+        Canvas.SetTop(flake, y);
+        looseSnow.Add((flake, x, y, lastTime, Math.Clamp(dx * 3, -95, 95) + random.Next(-24, 25)));
+        overlay.Children.Add(flake);
     }
 
     private void DrawLooseSnow(double time)
@@ -147,6 +159,7 @@ internal sealed class SeasonalBackground : IDisposable
         internal Polygon Shape = shape;
         internal Rect Bounds;
         internal double[] Height = new double[bins];
+        internal double[] Target = new double[bins];
         internal bool HasSnow, Dirty;
         internal readonly double[] Limit = Enumerable.Range(0, bins).Select(_ => 2 + Random.Shared.NextDouble() * 3).ToArray();
     }
@@ -285,8 +298,9 @@ internal sealed class SeasonalBackground : IDisposable
     {
         dark = value;
         if (Meadow != null) { Meadow.SetTheme(value); return; }
-        if (ground is not null) ground.Opacity = dark ? .26 : .65;
-        background.Background = null;
+        if (ground is not null) ground.Opacity = dark ? .26 : .49;
+        background.Background = ground is not null && !dark
+            ? new SolidColorBrush(Color.FromArgb(235, 87, 112, 137)) : null;
         var color = season switch { "summer" => Color.FromArgb(190, 250, 226, 130),
             "autumn" => Color.FromArgb(190, 226, 145, 62), _ => Color.FromArgb(220, 244, 250, 255) };
         foreach (var particle in particles) particle.Shape.Fill = new SolidColorBrush(color);
@@ -391,8 +405,8 @@ internal sealed class SeasonalBackground : IDisposable
                     if (oldY >= rect.Top || x < rect.Left || x > rect.Right) continue;
                     var bin = (x - rect.Left) / rect.Width * (cap.Height.Length - 1);
                     for (var j = Math.Max(0, (int)bin - 3); j <= Math.Min(cap.Height.Length - 1, (int)bin + 3); j++)
-                        cap.Height[j] = Math.Min(cap.Limit[j], cap.Height[j] + .85 * Math.Exp(-Math.Pow((j - bin) / 1.6, 2)));
-                    cap.HasSnow = cap.Dirty = true;
+                        cap.Target[j] = Math.Min(cap.Limit[j], cap.Target[j] + .85 * Math.Exp(-Math.Pow((j - bin) / 1.6, 2)));
+                    cap.HasSnow = true;
                     // Flakes at different depths can pass the foreground ledges.
                     if (random.NextDouble() < .08) { y = -8; break; }
                 }
@@ -401,8 +415,17 @@ internal sealed class SeasonalBackground : IDisposable
             particle.Y = y / height;
             Canvas.SetLeft(particle.Shape, x); Canvas.SetTop(particle.Shape, y);
         }
+        var settle = 1 - Math.Exp(-dt * 8);
         foreach (var cap in orderedCaps)
         {
+            if (cap.HasSnow && dt > 0)
+                for (var i = 0; i < cap.Height.Length; i++)
+                {
+                    var remaining = cap.Target[i] - cap.Height[i];
+                    if (remaining <= 0) continue;
+                    cap.Height[i] = remaining < .015 ? cap.Target[i] : cap.Height[i] + remaining * settle;
+                    cap.Dirty = true;
+                }
             if (!cap.Dirty) continue;
             cap.Dirty = false;
             var rect = cap.Bounds;
