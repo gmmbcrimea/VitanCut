@@ -22,10 +22,41 @@ internal sealed class SeasonalBackground : IDisposable
     private readonly Dictionary<(FrameworkElement Owner, bool Bottom), SnowCap> caps = [];
     private readonly List<Track> tracks = [];
     private readonly List<SnowCap> orderedCaps = [];
+    private readonly HashSet<ScrollViewer> observedScrolls = [];
+    private readonly HashSet<ScrollViewer> movingScrolls = [];
     private readonly List<(Ellipse Flake, double X, double Y, double Born, double Drift)> looseSnow = [];
     private Point? previousPointer;
 
     internal void ResetSnowBrush() => previousPointer = null;
+
+    private void SnowViewportChanged(object? sender, ScrollViewerViewChangedEventArgs args)
+    {
+        if (sender is not ScrollViewer scroll) return;
+        if (args.IsIntermediate)
+        {
+            if (!movingScrolls.Add(scroll)) return;
+        }
+        else movingScrolls.Remove(scroll);
+
+        // The overlay does not move with native scrolling; invalidate these ledges immediately.
+        foreach (var key in caps.Keys.Where(key => IsInside(key.Owner, scroll)).ToArray())
+            RemoveCap(key);
+        if (!args.IsIntermediate) nextScan = 0;
+    }
+
+    private static bool IsInside(DependencyObject element, DependencyObject ancestor)
+    {
+        for (DependencyObject? node = element; node is not null; node = VisualTreeHelper.GetParent(node))
+            if (ReferenceEquals(node, ancestor)) return true;
+        return false;
+    }
+
+    private void RemoveCap((FrameworkElement Owner, bool Bottom) key)
+    {
+        if (!caps.Remove(key, out var cap)) return;
+        overlay.Children.Remove(cap.Shape);
+        orderedCaps.Remove(cap);
+    }
 
     internal void RemoveHiddenSnow()
     {
@@ -38,10 +69,7 @@ internal sealed class SeasonalBackground : IDisposable
 
         foreach (var key in caps.Keys.Where(key => !key.Owner.IsLoaded || Hidden(key.Owner)).ToArray())
         {
-            var cap = caps[key];
-            overlay.Children.Remove(cap.Shape);
-            orderedCaps.Remove(cap);
-            caps.Remove(key);
+            RemoveCap(key);
         }
     }
 
@@ -399,6 +427,7 @@ internal sealed class SeasonalBackground : IDisposable
     {
         if (VisualTreeHelper.GetParent(background) is not FrameworkElement root) return;
         var visible = new HashSet<(FrameworkElement, bool)>();
+        var visibleScrolls = new HashSet<ScrollViewer>();
         Rect Bounds(FrameworkElement element) => element.TransformToVisual(root)
             .TransformBounds(new Rect(0, 0, element.ActualWidth, element.ActualHeight));
         void Add(FrameworkElement owner, Rect rect, Rect viewport, bool bottom)
@@ -438,6 +467,12 @@ internal sealed class SeasonalBackground : IDisposable
             if (node is FrameworkElement element)
             {
                 if (!element.IsLoaded || element.ActualHeight <= 0 || element.ActualWidth <= 0) return;
+                if (element is ScrollViewer scroll)
+                {
+                    visibleScrolls.Add(scroll);
+                    if (observedScrolls.Add(scroll)) scroll.ViewChanged += SnowViewportChanged;
+                    if (movingScrolls.Contains(scroll)) return;
+                }
                 if (element.Clip is RectangleGeometry geometry)
                     viewport.Intersect(element.TransformToVisual(root).TransformBounds(geometry.Rect));
                 if (element is ScrollViewer or ScrollContentPresenter) viewport.Intersect(Bounds(element));
@@ -467,6 +502,12 @@ internal sealed class SeasonalBackground : IDisposable
             for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++) Visit(VisualTreeHelper.GetChild(node, i), viewport);
         }
         Visit(root, new Rect(0, 0, width, height));
+        foreach (var scroll in observedScrolls.Where(scroll => !visibleScrolls.Contains(scroll)).ToArray())
+        {
+            scroll.ViewChanged -= SnowViewportChanged;
+            observedScrolls.Remove(scroll);
+            movingScrolls.Remove(scroll);
+        }
         foreach (var key in caps.Keys.Where(key => !visible.Contains(key)).ToArray())
         { overlay.Children.Remove(caps[key].Shape); caps.Remove(key); }
         orderedCaps.Clear();
@@ -540,5 +581,11 @@ internal sealed class SeasonalBackground : IDisposable
         return tread;
     }
 
-    public void Dispose() { overlay.Children.Clear(); looseSnow.Clear(); bursts.Clear(); caps.Clear(); orderedCaps.Clear(); tracks.Clear(); spareBoots.Clear(); particles.Clear(); }
+    public void Dispose()
+    {
+        foreach (var scroll in observedScrolls) scroll.ViewChanged -= SnowViewportChanged;
+        observedScrolls.Clear();
+        movingScrolls.Clear();
+        overlay.Children.Clear(); looseSnow.Clear(); bursts.Clear(); caps.Clear(); orderedCaps.Clear(); tracks.Clear(); spareBoots.Clear(); particles.Clear();
+    }
 }
