@@ -155,6 +155,10 @@ public sealed class WindowShelfController(Window owner, StackPanel panel, Border
             if (!_closed && message == 0x112 && (wparam.ToUInt64() & 0xFFF0) == 0xF020)
             {
                 _maximized = (_window.AppWindow.Presenter as OverlappedPresenter)?.State == OverlappedPresenterState.Maximized;
+                var owner = WindowNative.GetWindowHandle(_shelf._owner);
+                // Hand off foreground before hiding the active child, not after Windows picks another app.
+                if (GetForegroundWindow() == hwnd && owner != IntPtr.Zero && _shelf._owner.AppWindow.IsVisible && !IsIconic(owner))
+                    SetForegroundWindow(owner);
                 ShowWindow(hwnd, 0);
                 return IntPtr.Zero;
             }
@@ -241,6 +245,7 @@ public sealed class WindowShelfController(Window owner, StackPanel panel, Border
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hwnd, int command);
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("dwmapi.dll")] private static extern int DwmRegisterThumbnail(IntPtr destination, IntPtr source, out IntPtr thumbnail);
     [DllImport("dwmapi.dll")] private static extern int DwmUpdateThumbnailProperties(IntPtr thumbnail, ref ThumbnailProperties properties);
     [DllImport("dwmapi.dll")] private static extern int DwmUnregisterThumbnail(IntPtr thumbnail);
