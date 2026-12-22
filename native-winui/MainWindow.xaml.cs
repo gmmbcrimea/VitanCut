@@ -160,6 +160,7 @@ public sealed partial class MainWindow : Window
             UpdateResponsiveLayout();
             if (_onlineServicesStarted) return;
             _onlineServicesStarted = true;
+            await OfferProductSessionRecoveryAsync();
             if (!App.Reserve.Configuration.Enabled)
                 NotificationCenter.Publish("Резервная база данных", "Рекомендуем настроить резервную базу в разделе «База данных».");
             StartBackgroundTimers();
@@ -177,6 +178,34 @@ public sealed partial class MainWindow : Window
         RefreshMaterials();
         ShowTab("projects");
         _windowPlacement.Restore(WindowNative.GetWindowHandle(this));
+    }
+
+    private async Task OfferProductSessionRecoveryAsync()
+    {
+        var sessions = await Task.Run(ProductSession.FindInterrupted);
+        if (sessions.Count == 0 || Root.XamlRoot is not { } root) return;
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = root,
+            RequestedTheme = Root.ActualTheme,
+            Title = UiText.Get("Восстановить сессию?"),
+            Content = UiText.Get("После завершения работы остались открытые карточки изделий. Черновики можно открыть и проверить перед сохранением.")
+                + $" ({sessions.Count})",
+            PrimaryButtonText = UiText.Get("Восстановить"),
+            SecondaryButtonText = UiText.Get("Удалить черновики"),
+            CloseButtonText = UiText.Get("Позже"),
+            DefaultButton = ContentDialogButton.Primary
+        };
+        var result = await dialog.ShowAsync();
+        foreach (var (path, session) in sessions)
+        {
+            if (result == ContentDialogResult.Secondary) ProductSession.Delete(path);
+            else if (result == ContentDialogResult.Primary &&
+                !_productWindows.Restore(session, path, FillProjectCard, _catalogPage.RefreshSavedProducts))
+                NotificationCenter.Publish(UiText.Get("Не удалось восстановить карточку"),
+                    UiText.Get("Исходный проект или изделие не найдено. Черновик оставлен на диске.") + $" {session.Draft.Name}");
+        }
     }
 
     private SettingsPageController CreateSettingsPageController() => new(

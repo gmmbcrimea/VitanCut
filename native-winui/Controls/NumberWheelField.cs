@@ -18,13 +18,18 @@ public sealed class NumberWheelField : NumberBox
         var value = double.IsFinite(parsed) ? Math.Clamp(parsed, field.Minimum, field.Maximum) :
             Math.Clamp(0, field.Minimum, field.Maximum);
         var step = field.SmallChange > 0 ? field.SmallChange : 1;
-        var wheel = new StackPanel { Width = 124, Spacing = 2,
+        const double wheelWidth = 92;
+        const double rowHeight = 32;
+        const double rowSpacing = 2;
+        var wheel = new StackPanel { Width = wheelWidth, Spacing = rowSpacing,
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
-        var viewport = new Border { Child = wheel, Width = 124, Height = 236,
-            Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, 124, 236) } };
+        var clip = new RectangleGeometry();
+        var viewport = new Border { Child = wheel, Width = wheelWidth, Clip = clip };
         var translation = new TranslateTransform();
         wheel.RenderTransform = translation;
-        var flyout = new Flyout { Content = viewport, Placement = FlyoutPlacementMode.Bottom,
+        var presenter = new Style(typeof(FlyoutPresenter));
+        presenter.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(6)));
+        var flyout = new Flyout { Content = viewport, Placement = FlyoutPlacementMode.Bottom, FlyoutPresenterStyle = presenter,
             ShowMode = FlyoutShowMode.Transient };
         const int center = 3;
         var rows = new Button[center * 2 + 1];
@@ -45,7 +50,7 @@ public sealed class NumberWheelField : NumberBox
             var distance = Math.Abs(center - i);
             var button = new Button
             {
-                Height = 32, MinHeight = 32, Padding = new Thickness(0),
+                Height = rowHeight, MinHeight = rowHeight, Padding = new Thickness(0),
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center,
                 CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(0),
                 Background = distance == 0 ? (Brush)brushes["SoftPanelBrush"] : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
@@ -59,15 +64,20 @@ public sealed class NumberWheelField : NumberBox
 
         void Render()
         {
+            var visible = 0;
             for (var i = 0; i < rows.Length; i++)
             {
                 var choice = value + (i - center) * step;
                 var enabled = double.IsFinite(choice) && choice >= field.Minimum && choice <= field.Maximum;
                 choices[i] = choice;
+                rows[i].Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+                if (enabled) visible++;
                 rows[i].IsHitTestVisible = rows[i].IsTabStop = enabled;
                 rows[i].Opacity = !enabled ? 0 : Math.Abs(i - center) switch { 0 => 1, 1 => .82, 2 => .62, _ => .48 };
                 rows[i].Content = enabled ? choice.ToString("G", CultureInfo.CurrentCulture) : null;
             }
+            viewport.Height = visible * rowHeight + Math.Max(0, visible - 1) * rowSpacing;
+            clip.Rect = new Windows.Foundation.Rect(0, 0, wheelWidth, viewport.Height);
         }
 
         Storyboard? motion = null;

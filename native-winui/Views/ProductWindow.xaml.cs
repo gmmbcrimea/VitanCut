@@ -35,6 +35,7 @@ public sealed partial class ProductWindow : Window
     private bool _loading = true;
     private bool _saving;
     private bool _allowEditorClose;
+    internal event Action? EditorClosing;
     private bool _closePromptOpen;
     private string? _openedProductSnapshot;
     private bool _editorClosed;
@@ -216,13 +217,20 @@ public sealed partial class ProductWindow : Window
 
     public event Action<Product, bool>? ProductSaved;
 
-    public ProductWindow(Project project, Product? product = null, CatalogService? catalog = null, bool catalogEditor = false)
+    public ProductWindow(Project project, Product? product = null, CatalogService? catalog = null, bool catalogEditor = false,
+        Product? recoveredDraft = null)
     {
         _minSizeSubclassProc = MinSizeSubclassProc;
         _project = project;
         _isNew = product is null;
         _sourceProduct = CloneProduct(product ?? new Product());
         LegDetails.RecognizeLegacy(App.State, _sourceProduct);
+        var savedBaseline = recoveredDraft is null ? null : System.Text.Json.JsonSerializer.Serialize(_sourceProduct);
+        if (recoveredDraft is not null)
+        {
+            RestoreUndoProduct(recoveredDraft);
+            _loading = false;
+        }
         _detailEditor = new ProductDetailEditor(App.State, _sourceProduct);
         _catalog = catalog;
         _catalogEditor = catalogEditor;
@@ -295,13 +303,49 @@ public sealed partial class ProductWindow : Window
         UpdateResponsiveLayout();
         UpdateSummary(reconcileRows: true);
         InitializeUndo();
-        _openedProductSnapshot = System.Text.Json.JsonSerializer.Serialize(_sourceProduct);
+        _openedProductSnapshot = savedBaseline ?? System.Text.Json.JsonSerializer.Serialize(_sourceProduct);
         AppWindow.Closing += (_, args) =>
         {
             if (_allowEditorClose) return;
             args.Cancel = true;
             DispatcherQueue.TryEnqueue(RequestEditorClose);
         };
+    }
+
+    internal void TrackSession(string? projectId, string counterparty, string? originalId, string? recoveredPath)
+    {
+        var path = ProductSession.NewPath();
+        string? lastSnapshot = null;
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromSeconds(1);
+        timer.Tick += (_, _) => Checkpoint();
+        Closed += (_, _) =>
+        {
+            timer.Stop();
+            if (!_allowEditorClose) return;
+            ProductSession.Delete(path);
+            if (recoveredPath is not null) ProductSession.Delete(recoveredPath);
+        };
+        Checkpoint();
+        timer.Start();
+
+        void Checkpoint()
+        {
+            if (_editorClosed || _loading || _restoringDraft) return;
+            try
+            {
+                SaveProductFields();
+                var snapshot = System.Text.Json.JsonSerializer.Serialize(_sourceProduct);
+                if (snapshot == lastSnapshot) return;
+                ProductSession.Write(path, projectId, counterparty, originalId, _sourceProduct);
+                lastSnapshot = snapshot;
+                if (recoveredPath is not null) ProductSession.Delete(recoveredPath);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                System.Diagnostics.Debug.WriteLine(error);
+            }
+        }
     }
 
     private void ConfigureMinimumWindowSize()
@@ -603,23 +647,25 @@ public sealed partial class ProductWindow : Window
     private void CloseEditor()
     {
         _allowEditorClose = true;
+        EditorClosing?.Invoke();
         Close();
     }
 
     private void SaveProductFields()
     {
+        static double FiniteOr(double value, double previous) => double.IsFinite(value) ? value : previous;
         _sourceProduct.Name = ProductNameBox.Text.Trim();
-        _sourceProduct.Length = ProductLengthBox.Value;
-        _sourceProduct.Depth = ProductDepthBox.Value;
-        _sourceProduct.Height = ProductHeightBox.Value;
-        _sourceProduct.Qty = ProductQtyBox.Value;
+        _sourceProduct.Length = FiniteOr(ProductLengthBox.Value, _sourceProduct.Length);
+        _sourceProduct.Depth = FiniteOr(ProductDepthBox.Value, _sourceProduct.Depth);
+        _sourceProduct.Height = FiniteOr(ProductHeightBox.Value, _sourceProduct.Height);
+        _sourceProduct.Qty = FiniteOr(ProductQtyBox.Value, _sourceProduct.Qty);
         _sourceProduct.HasLegs = HasLegsBox.IsChecked == true;
-        _sourceProduct.LegHeight = LegHeightBox.Value;
+        _sourceProduct.LegHeight = FiniteOr(LegHeightBox.Value, _sourceProduct.LegHeight);
         _sourceProduct.FixedSizes = _fixedNameBoxes.Select((box, index) => new FixedSize
         {
             Id = _sourceProduct.FixedSizes.ElementAtOrDefault(index)?.Id ?? new FixedSize().Id,
             Name = box.Text.Trim(),
-            Value = _fixedValueBoxes[index].Value
+            Value = FiniteOr(_fixedValueBoxes[index].Value, _sourceProduct.FixedSizes.ElementAtOrDefault(index)?.Value ?? 0)
         }).ToList();
     }
 

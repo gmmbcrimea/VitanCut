@@ -92,7 +92,11 @@ public sealed class WindowShelfController(Window owner, StackPanel panel, Border
                     Restore();
                     product.RequestEditorClose();
                 }
-                else _window.Close();
+                else
+                {
+                    ReturnForegroundToOwner();
+                    _window.Close();
+                }
             };
             var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Center };
             actions.Children.Add(open); actions.Children.Add(close);
@@ -111,6 +115,8 @@ public sealed class WindowShelfController(Window owner, StackPanel panel, Border
             SetWindowSubclass(_hwnd, _proc, SubclassId, IntPtr.Zero);
             _maximized = (window.AppWindow.Presenter as OverlappedPresenter)?.State == OverlappedPresenterState.Maximized;
             window.AppWindow.Changed += Changed;
+            if (window is Views.ProductWindow editor) editor.EditorClosing += ReturnForegroundToOwner;
+            else window.AppWindow.Closing += Closing;
             window.Closed += Closed;
             window.Activated += Activated;
             Card.LayoutUpdated += UpdateThumbnail;
@@ -155,14 +161,24 @@ public sealed class WindowShelfController(Window owner, StackPanel panel, Border
             if (!_closed && message == 0x112 && (wparam.ToUInt64() & 0xFFF0) == 0xF020)
             {
                 _maximized = (_window.AppWindow.Presenter as OverlappedPresenter)?.State == OverlappedPresenterState.Maximized;
-                var owner = WindowNative.GetWindowHandle(_shelf._owner);
-                // Hand off foreground before hiding the active child, not after Windows picks another app.
-                if (GetForegroundWindow() == hwnd && owner != IntPtr.Zero && _shelf._owner.AppWindow.IsVisible && !IsIconic(owner))
-                    SetForegroundWindow(owner);
+                ReturnForegroundToOwner();
                 ShowWindow(hwnd, 0);
                 return IntPtr.Zero;
             }
             return DefSubclassProc(hwnd, message, wparam, lparam);
+        }
+
+        private void Closing(AppWindow sender, AppWindowClosingEventArgs args)
+        {
+            if (!args.Cancel) ReturnForegroundToOwner();
+        }
+
+        private void ReturnForegroundToOwner()
+        {
+            if (_closed || _shelf._disposed || GetForegroundWindow() != _hwnd) return;
+            var owner = WindowNative.GetWindowHandle(_shelf._owner);
+            if (owner != IntPtr.Zero && _shelf._owner.AppWindow.IsVisible && !IsIconic(owner))
+                SetForegroundWindow(owner);
         }
 
         private void Changed(AppWindow sender, AppWindowChangedEventArgs args)
@@ -221,6 +237,8 @@ public sealed class WindowShelfController(Window owner, StackPanel panel, Border
             _closed = true;
             RemoveWindowSubclass(_hwnd, _proc, SubclassId);
             _window.AppWindow.Changed -= Changed;
+            if (_window is Views.ProductWindow editor) editor.EditorClosing -= ReturnForegroundToOwner;
+            else _window.AppWindow.Closing -= Closing;
             _window.Closed -= Closed;
             _window.Activated -= Activated;
             Card.LayoutUpdated -= UpdateThumbnail;

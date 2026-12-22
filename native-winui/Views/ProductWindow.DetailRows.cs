@@ -398,8 +398,10 @@ public sealed partial class ProductWindow
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(qtyBox,UiText.Get("Количество деталей ") + row.Detail.Name);
         qtyBox.ValueChanged += (_, _) =>
         {
-            if (rebinding || border.Tag is null || (row.Detail.Qty <= 0 ? 1 : row.Detail.Qty).Equals(qtyBox.Value)) return;
-            row.Detail.Qty = qtyBox.Value;
+            var quantity = qtyBox.Value;
+            if (rebinding || border.Tag is null || !double.IsFinite(quantity) || quantity < 1 ||
+                (row.Detail.Qty <= 0 ? 1 : row.Detail.Qty).Equals(quantity)) return;
+            row.Detail.Qty = quantity;
             DetailRowNumberChanged(qtyBox, null!);
         };
         Grid.SetColumn(qtyBox, 2);
