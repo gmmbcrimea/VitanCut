@@ -38,8 +38,12 @@
                 <TextBlock Text="{Binding Caption}" Height="{Binding CaptionHeight}" FontSize="12"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
               </StackPanel>
-              <Image Grid.Column="2" Width="20" Height="20" Visibility="Collapsed"
-                     DataContextChanged="ColorSwatchContextChanged" Stretch="UniformToFill"/>
+              <Border Grid.Column="2" Width="20" Height="20" CornerRadius="10">
+                <Grid DataContextChanged="MaterialIconContextChanged">
+                  <SymbolIcon Symbol="Library" Visibility="Collapsed"/>
+                  <Image Width="20" Height="20" Visibility="Collapsed" Stretch="UniformToFill"/>
+                </Grid>
+              </Border>
               <FontIcon Grid.Column="2" Glyph="{Binding Glyph}" FontFamily="Segoe Fluent Icons" FontSize="12" />
               <Border Grid.Column="1" Grid.ColumnSpan="2" Margin="10,0,8,0" Height="1" VerticalAlignment="Bottom"
                       Background="{StaticResource PanelStrokeBrush}" Opacity="{Binding DividerOpacity}" IsHitTestVisible="False" />

@@ -37,7 +37,20 @@
         <Setter Property="RequestedTheme" Value="Light"/>
       </Style>
       <DataTemplate x:Key="MaterialChoiceTemplate">
-        <TextBlock Text="{Binding Material.Name}" Padding="8,6" TextTrimming="CharacterEllipsis" />
+        <Grid Padding="8,6" ColumnSpacing="8">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="20"/>
+            <ColumnDefinition Width="*"/>
+          </Grid.ColumnDefinitions>
+          <Border Width="20" Height="20" CornerRadius="10">
+            <Grid DataContextChanged="CatalogMaterialIconContextChanged">
+              <SymbolIcon Symbol="Library" Visibility="Collapsed"/>
+              <Image Width="20" Height="20" Visibility="Collapsed" Stretch="UniformToFill"/>
+            </Grid>
+          </Border>
+          <TextBlock Grid.Column="1" Text="{Binding Material.Name}" VerticalAlignment="Center"
+                     TextTrimming="CharacterEllipsis"/>
+        </Grid>
       </DataTemplate>
     </Grid.Resources>
     <Grid.RowDefinitions>
@@ -555,14 +568,9 @@
               </Grid>
               <Border Grid.Row="1" Style="{StaticResource ListSurfaceStyle}">
                 <Grid>
-                  <ListView x:Name="MaterialsList" PreviewKeyDown="MaterialListKeyDown" SelectionMode="Extended" SelectionChanged="MaterialsSelectionChanged" ItemClick="MaterialItemClicked" IsItemClickEnabled="True"
+                  <ListView x:Name="MaterialsList" ItemTemplate="{StaticResource MaterialChoiceTemplate}" PreviewKeyDown="MaterialListKeyDown" SelectionMode="Extended" SelectionChanged="MaterialsSelectionChanged" ItemClick="MaterialItemClicked" IsItemClickEnabled="True"
                             CanDragItems="True" DragItemsStarting="MaterialDragStarting" DragItemsCompleted="MaterialDragCompleted"
                             RightTapped="ListViewRightTappedSelectItem" IsRightTapEnabled="True">
-                    <ListView.ItemTemplate>
-                      <DataTemplate>
-                        <TextBlock Text="{Binding Material.Name}" Padding="8,6" />
-                      </DataTemplate>
-                    </ListView.ItemTemplate>
                   </ListView>
                   <ListView x:Name="GroupedMaterialsList" Visibility="Collapsed" SelectionChanged="MaterialsSelectionChanged"
                             RightTapped="ListViewRightTappedSelectItem" IsRightTapEnabled="True">
@@ -582,14 +590,10 @@
                         <StackPanel>
                         <ListView ItemsSource="{Binding Items}" Loaded="MaterialGroupListLoaded" PreviewKeyDown="MaterialListKeyDown" SelectionChanged="MaterialGroupSelectionChanged" ItemClick="MaterialItemClicked" IsItemClickEnabled="True"
                                   CanDragItems="True" DragItemsStarting="MaterialDragStarting" DragItemsCompleted="MaterialDragCompleted"
-                                  RightTapped="ListViewRightTappedSelectItem" IsRightTapEnabled="True" SelectionMode="Extended">
-                          <ListView.ItemTemplate>
-                            <DataTemplate>
-                              <TextBlock Text="{Binding Material.Name}" Padding="8,6" />
-                            </DataTemplate>
-                          </ListView.ItemTemplate>
-                        </ListView>
+                                  RightTapped="ListViewRightTappedSelectItem" IsRightTapEnabled="True" SelectionMode="Extended"
+                                  ItemTemplate="{StaticResource MaterialChoiceTemplate}"/>
                         <Button Content="Добавить" Visibility="{Binding AddColorVisibility}" Click="AddBoardColorClick"
+                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                                 l10n:UiLocalization.Properties="Content"/>
                         </StackPanel>
                       </Expander>

@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using VitanCut.WinUI.Models;
 using VitanCut.WinUI.Services;
@@ -67,6 +68,19 @@ public sealed partial class ProductWindow
         {
             if (closed.TrySetResult(category)) TraceMaterial("picker.close-request", detail, reason);
         }
+        void DismissOnEscape(object sender, KeyRoutedEventArgs args)
+        {
+            if (args.Key != Windows.System.VirtualKey.Escape) return;
+            args.Handled = true;
+            Finish("escape", null);
+        }
+        var escapeHandler = new KeyEventHandler(DismissOnEscape);
+        scrim.Tapped += (_, args) =>
+        {
+            if (!ReferenceEquals(args.OriginalSource, scrim)) return;
+            args.Handled = true;
+            Finish("outside-click", null);
+        };
         void Place()
         {
             if (closed.Task.IsCompleted) return;
@@ -94,6 +108,7 @@ public sealed partial class ProductWindow
                 pane.CloseRequested += Finish;
                 pane.SizeDemandChanged += Place;
                 Root.SizeChanged += Resize;
+                Root.AddHandler(UIElement.PreviewKeyDownEvent, escapeHandler, true);
                 Closed += CloseWithEditor;
                 surface.Loaded += ShowSurface;
                 ThemeService.SetCursorRevealSuppressed(this, true);
@@ -111,6 +126,7 @@ public sealed partial class ProductWindow
                 pane.SizeDemandChanged -= Place;
                 Closed -= CloseWithEditor;
                 Root.SizeChanged -= Resize;
+                Root.RemoveHandler(UIElement.PreviewKeyDownEvent, escapeHandler);
                 Root.Children.Remove(scrim);
                 TraceMaterial("picker.removed", detail);
             }

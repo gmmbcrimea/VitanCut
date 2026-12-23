@@ -147,11 +147,19 @@ public sealed partial class MaterialPickerPane : UserControl
 
     private static string RowKind(MaterialPickerRow? row) => row?.Key.Kind.ToString() ?? "list";
 
-    private async void ColorSwatchContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
+    private async void MaterialIconContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
     {
-        if (sender is not Image image) return;
         var material = (args.NewValue as MaterialPickerRow)?.Option?.Choice.Material;
-        await ImagePreviewService.SetVisibleAsync(image, material?.Group == ColoredBoards.Group ? material.Texture : "");
+        await SetMaterialIconAsync(sender, material);
+    }
+
+    internal static async Task SetMaterialIconAsync(FrameworkElement sender, Material? material)
+    {
+        if (sender is not Grid grid || grid.Children[0] is not SymbolIcon icon || grid.Children[1] is not Image image) return;
+        image.Visibility = Visibility.Collapsed;
+        icon.Visibility = material is null ? Visibility.Collapsed : Visibility.Visible;
+        await ImagePreviewService.SetVisibleAsync(image, material?.Texture ?? "", loaded =>
+            icon.Visibility = !loaded && material is not null ? Visibility.Visible : Visibility.Collapsed);
     }
 
     private void BackToMaterialsClick(object sender, RoutedEventArgs args) => ShowColorChoices(null);

@@ -1208,6 +1208,9 @@ public sealed partial class MainWindow : Window
 
     private void FillMaterial() => _materialPage.RenderSelected();
 
+    private async void CatalogMaterialIconContextChanged(FrameworkElement sender, DataContextChangedEventArgs args) =>
+        await Views.MaterialPickerPane.SetMaterialIconAsync(sender, (args.NewValue as MaterialChoice)?.Material);
+
     private async void AddBoardColorClick(object sender, RoutedEventArgs e)
     {
         if (_materialPage.SelectedCategory != ColoredBoards.Category ||
