@@ -12,7 +12,7 @@ namespace VitanCut.WinUI.Controls;
 
 public sealed class NumberWheelField : NumberBox
 {
-    private static Flyout Show(NumberBox field)
+    private static Flyout Show(NumberWheelField field)
     {
         var parsed = field.Value;
         var value = double.IsFinite(parsed) ? Math.Clamp(parsed, field.Minimum, field.Maximum) :
@@ -81,10 +81,20 @@ public sealed class NumberWheelField : NumberBox
         }
 
         Storyboard? motion = null;
-        void SyncFromField(NumberBox sender, NumberBoxValueChangedEventArgs args)
+        void SyncFromField(NumberBox sender, NumberBoxValueChangedEventArgs args) => Sync(field.Value);
+
+        void SyncFromText(object sender, TextChangedEventArgs args) => SyncText(((TextBox)sender).Text);
+
+        void SyncText(string text)
         {
-            var next = field.Value;
-            if (!double.IsFinite(next)) return;
+            if (field.NumberFormatter is Windows.Globalization.NumberFormatting.INumberParser parser &&
+                parser.ParseDouble(text.Trim()) is { } next)
+                Sync(next);
+        }
+
+        void Sync(double next)
+        {
+            if (!double.IsFinite(next) || next < field.Minimum || next > field.Maximum) return;
             if (next == value) return;
             var previous = value;
             value = next;
@@ -109,7 +119,11 @@ public sealed class NumberWheelField : NumberBox
         {
             if (!field.IsLoaded || !field.IsEnabled) { flyout.Hide(); return; }
             var next = Math.Clamp(value + count * step, field.Minimum, field.Maximum);
-            if (next != value) field.Value = next;
+            if (next != value)
+            {
+                field.Value = next;
+                if (field.Value == next) Sync(next);
+            }
         }
 
         wheel.AddHandler(PointerWheelChangedEvent, new PointerEventHandler((_, e) =>
@@ -130,12 +144,16 @@ public sealed class NumberWheelField : NumberBox
             }
         };
         field.ValueChanged += SyncFromField;
+        var inputBox = field.GetTemplateChild("InputBox") as TextBox;
+        if (inputBox is not null) inputBox.TextChanged += SyncFromText;
         flyout.Closed += (_, _) =>
         {
             field.ValueChanged -= SyncFromField;
+            if (inputBox is not null) inputBox.TextChanged -= SyncFromText;
             motion?.Stop();
         };
         Render();
+        if (inputBox is not null) SyncText(inputBox.Text);
         flyout.ShowAt(field);
         return flyout;
     }
