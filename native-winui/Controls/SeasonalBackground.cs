@@ -8,7 +8,7 @@ using Windows.UI;
 
 namespace VitanCut.WinUI.Controls;
 
-internal sealed class SeasonalBackground : IDisposable
+internal sealed partial class SeasonalBackground : IDisposable
 {
     internal const string SnowDismissalTag = "snow-dismissal";
     private readonly string season;
@@ -21,11 +21,10 @@ internal sealed class SeasonalBackground : IDisposable
     private sealed record Bulb(Canvas Body, CompositeTransform Swing, Ellipse Glow);
     private readonly List<Particle> particles = [];
     private readonly Dictionary<(FrameworkElement Owner, bool Bottom), SnowCap> caps = [];
-    private readonly List<Track> tracks = [];
     private readonly List<SnowCap> orderedCaps = [];
     private readonly HashSet<ScrollViewer> observedScrolls = [];
     private readonly HashSet<ScrollViewer> movingScrolls = [];
-    private readonly List<(Ellipse Flake, double X, double Y, double Born, double Drift)> looseSnow = [];
+    private readonly List<(Ellipse Flake, double X, double Y, double Born, double Drift, double Lift)> looseSnow = [];
     private Point? previousPointer;
 
     internal void ResetSnowBrush() => previousPointer = null;
@@ -111,19 +110,20 @@ internal sealed class SeasonalBackground : IDisposable
                 if (sx * sx + sy * sy > radius * radius) continue;
                 cap.Height[i] = cap.Target[i] = 0;
                 cap.Dirty = true;
+                if (cap == floor) DislodgeFir(x, Math.Max(5, rect.Width / (cap.Height.Length - 1) * .55), dx);
                 ShedFlake(x, y, dx);
             }
         }
     }
 
-    private void ShedFlake(double x, double y, double dx)
+    private void ShedFlake(double x, double y, double dx, double lift = 0)
     {
         if (looseSnow.Count >= 48) return;
         var size = 2 + random.NextDouble() * 2;
         var flake = new Ellipse { Width = size, Height = size, Fill = new SolidColorBrush(Microsoft.UI.Colors.White) };
         Canvas.SetLeft(flake, x);
         Canvas.SetTop(flake, y);
-        looseSnow.Add((flake, x, y, lastTime, Math.Clamp(dx * 3, -95, 95) + random.Next(-24, 25)));
+        looseSnow.Add((flake, x, y, lastTime, Math.Clamp(dx * 3, -95, 95) + random.Next(-24, 25), lift));
         overlay.Children.Add(flake);
     }
 
@@ -131,7 +131,7 @@ internal sealed class SeasonalBackground : IDisposable
     {
         for (var i = looseSnow.Count - 1; i >= 0; i--)
         {
-            var (flake, x, y, born, drift) = looseSnow[i];
+            var (flake, x, y, born, drift, lift) = looseSnow[i];
             var age = time - born;
             if (age >= .65)
             {
@@ -140,20 +140,13 @@ internal sealed class SeasonalBackground : IDisposable
                 continue;
             }
             Canvas.SetLeft(flake, x + drift * age);
-            Canvas.SetTop(flake, y + age * (24 + 165 * age));
+            Canvas.SetTop(flake, y + age * (24 - lift + (165 + lift) * age));
             flake.Opacity = Math.Min(1, (1 - age / .65) * 2);
         }
     }
     private readonly Random random = new(361);
     private readonly RectangleGeometry clip = new();
     private double lastTime, nextScan;
-    private readonly Walker[] walkers = [new(0, .63), new(3, .58), new(7, .69)];
-    private sealed class Walker(double start, double pace)
-    {
-        internal double Next = start, X, Y, Angle, Phase;
-        internal readonly double Pace = pace;
-        internal int Step;
-    }
     private bool dark;
     private sealed class Particle(Shape shape, double x, double y, double speed)
     {
@@ -169,11 +162,9 @@ internal sealed class SeasonalBackground : IDisposable
         internal bool HasSnow, Dirty;
         internal readonly double[] Limit = Enumerable.Range(0, bins).Select(_ => 2 + Random.Shared.NextDouble() * 3).ToArray();
     }
-    private readonly Stack<Microsoft.UI.Xaml.Shapes.Path> spareBoots = [];
-    private sealed record Track(Microsoft.UI.Xaml.Shapes.Path Shape, double X, double Y, double Born, Walker Owner);
     internal int SnowyEdges => caps.Count(pair => pair.Key.Owner is Border && pair.Value.HasSnow);
     internal int SnowyButtons => caps.Count(pair => pair.Key.Owner is Button && pair.Value.HasSnow);
-    internal int LongestTrail => walkers.Max(walker => tracks.Count(track => track.Owner == walker));
+    internal bool SnowOnFloor => floor?.HasSnow == true;
     internal bool HasSurface(FrameworkElement owner) => caps.ContainsKey((owner, false));
 
     internal SeasonalBackground(string season, Canvas background, Canvas overlay, bool dark)
@@ -383,7 +374,7 @@ internal sealed class SeasonalBackground : IDisposable
         }
     }
 
-    internal void Draw(double time, double width, double height, TimeSpan? localTime)
+    internal void Draw(double time, double width, double height, TimeSpan? localTime, double? sceneTime = null)
     {
         if (Meadow != null) { Meadow.Draw(time, width, height); return; }
         var dt = Math.Clamp(time - lastTime, 0, .15); lastTime = time;
@@ -395,7 +386,7 @@ internal sealed class SeasonalBackground : IDisposable
             DrawLooseSnow(time);
             DrawFireworks(localTime, width, height);
             if (time >= nextScan) { ScanSurfaces(width, height); nextScan = time + .2; }
-            DrawTracks(time, width, height);
+            UpdateFloor(width, height);
         }
         foreach (var particle in particles)
         {
@@ -422,6 +413,7 @@ internal sealed class SeasonalBackground : IDisposable
             Canvas.SetLeft(particle.Shape, x); Canvas.SetTop(particle.Shape, y);
         }
         var settle = 1 - Math.Exp(-dt * 8);
+        if (wire != null) DrawWinterScene(sceneTime ?? time, width, height);
         foreach (var cap in orderedCaps)
         {
             if (cap.HasSnow && dt > 0)
@@ -443,8 +435,13 @@ internal sealed class SeasonalBackground : IDisposable
             {
                 var x = rect.Width * i / last;
                 var t = Math.Min(1, Math.Min(x, rect.Width - x) / taper);
-                var h = (cap.Height[Math.Max(0, i - 1)] + 2 * cap.Height[i] + cap.Height[Math.Min(last, i + 1)]) / 4;
-                points.Add(new Point(x, 5 - h * t * t * (3 - 2 * t)));
+                var h = SmoothedHeight(cap, i);
+                points.Add(new Point(x, 5 - (cap == floor ? h : h * t * t * (3 - 2 * t))));
+            }
+            if (cap == floor)
+            {
+                points.Add(new Point(rect.Width, 6));
+                points.Add(new Point(0, 6));
             }
             Canvas.SetLeft(cap.Shape, rect.Left);
             Canvas.SetTop(cap.Shape, rect.Top - 5);
@@ -544,78 +541,11 @@ internal sealed class SeasonalBackground : IDisposable
         orderedCaps.AddRange(caps.Values.OrderBy(cap => cap.Bounds.Top));
     }
 
-    private void DrawTracks(double time, double width, double height)
-    {
-        for (var i = tracks.Count - 1; i >= 0; i--)
-        {
-            var track = tracks[i];
-            var age = time - track.Born;
-            var steps = age / track.Owner.Pace;
-            if (steps >= 10 - 1e-8) { background.Children.Remove(track.Shape); spareBoots.Push(track.Shape); tracks.RemoveAt(i); continue; }
-            track.Shape.Opacity = (dark ? .62 : .52) * Math.Clamp(age / .25, 0, 1) * Math.Clamp(10 - steps, 0, 1);
-            Canvas.SetLeft(track.Shape, track.X * width - 10); Canvas.SetTop(track.Shape, track.Y * height - 20);
-        }
-        foreach (var walker in walkers)
-        {
-            if (time < walker.Next) continue;
-            if (walker.Step == 0)
-            {
-                var side = random.Next(4);
-                walker.X = side == 0 ? -.01 : side == 1 ? 1.01 : .15 + random.NextDouble() * .7;
-                walker.Y = side == 2 ? -.01 : side == 3 ? 1.01 : .15 + random.NextDouble() * .7;
-                walker.Angle = Math.Atan2((.5 - walker.Y) * height, (.5 - walker.X) * width);
-                walker.Phase = random.NextDouble() * Math.Tau;
-            }
-            walker.Next = time + walker.Pace;
-            var angle = walker.Angle + .62 * Math.Sin(walker.Phase + walker.Step * .24);
-            walker.X += Math.Cos(angle) * 39 / width;
-            walker.Y += Math.Sin(angle) * 39 / height;
-            if (walker.X * width < -32 || walker.X * width > width + 32 || walker.Y * height < -32 || walker.Y * height > height + 32)
-            {
-                walker.Next += 2 + random.NextDouble() * 5;
-                walker.Step = 0;
-                continue;
-            }
-            var sideSign = walker.Step++ % 2 == 0 ? 1 : -1;
-            var boot = spareBoots.TryPop(out var spare) ? spare : new Microsoft.UI.Xaml.Shapes.Path
-            {
-                Data = CreateTread(), Fill = new SolidColorBrush(Color.FromArgb(255, 108, 139, 166)),
-                Width = 20, Height = 40, RenderTransformOrigin = new Point(.5, .5)
-            };
-            boot.Opacity = 0;
-            boot.RenderTransform = new CompositeTransform { ScaleX = sideSign, Rotation = angle * 180 / Math.PI + 90 + sideSign * 6 };
-            tracks.Add(new Track(boot, walker.X - Math.Sin(angle) * sideSign * 11 / width, walker.Y + Math.Cos(angle) * sideSign * 11 / height, time, walker));
-            background.Children.Insert(1, boot);
-        }
-    }
-
-    // Shared sole with chevron lugs, separated heel and side grips.
-    private static PathGeometry CreateTread()
-    {
-        var tread = new PathGeometry();
-        void Lug(params Point[] points)
-        {
-            var figure = new PathFigure { StartPoint = points[0], IsClosed = true, IsFilled = true };
-            foreach (var point in points.Skip(1)) figure.Segments.Add(new LineSegment { Point = point });
-            tread.Figures.Add(figure);
-        }
-        Lug(new(3, 5), new(6, 1), new(13, 0), new(17, 4), new(10, 7));
-        for (var y = 6; y <= 21; y += 5)
-        {
-            Lug(new(1, y), new(4, y+1), new(4, y+4), new(0, y+3));
-            Lug(new(5, y+1), new(10, y+3), new(15, y+1), new(15, y+4), new(10, y+6), new(5, y+4));
-            Lug(new(16, y+1), new(19, y), new(19, y+3), new(16, y+4));
-        }
-        Lug(new(2, 29), new(16, 29), new(17, 33), new(11, 33), new(9, 31), new(7, 33), new(2, 33));
-        Lug(new(2, 35), new(17, 35), new(14, 39), new(6, 40));
-        return tread;
-    }
-
     public void Dispose()
     {
         foreach (var scroll in observedScrolls) scroll.ViewChanged -= SnowViewportChanged;
         observedScrolls.Clear();
         movingScrolls.Clear();
-        overlay.Children.Clear(); looseSnow.Clear(); bursts.Clear(); caps.Clear(); orderedCaps.Clear(); tracks.Clear(); spareBoots.Clear(); particles.Clear();
+        overlay.Children.Clear(); looseSnow.Clear(); bursts.Clear(); caps.Clear(); orderedCaps.Clear(); particles.Clear();
     }
 }

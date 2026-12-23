@@ -11,7 +11,43 @@ public sealed partial class MainWindow
     private AmbientBackground? _ambientBackground;
     private bool _mainBackgroundActive = true;
     private void QueueBackgroundActivity() => DispatcherQueue.TryEnqueue(() =>
-        _ambientBackground?.SetActive(_mainBackgroundActive || _settingsWindow?.IsActive == true));
+        _ambientBackground?.SetActive(_mainBackgroundActive || _settingsWindow?.IsActive == true || _winterPanelActive));
+
+    private bool _winterPanelActive = false;
+#if VITANCUT_SEASON_PREVIEW
+    internal void OpenWinterControls()
+    {
+        App.Preferences.SetAcrylicBackgroundEnabled(true);
+        App.Preferences.SetAnimationsEnabled(true);
+        App.Preferences.SetBackgroundMotion("season");
+        ApplyBackgroundMotion(true);
+        for (int i = 0; i < 4 && _ambientBackground!.DisplayedSeason != "winter"; i++)
+            _ambientBackground.CycleSeason(1);
+        var buttons = new StackPanel { Padding = new Thickness(12), Spacing = 6 };
+        var panel = new Window { Title = "Зимние события", Content = buttons };
+        void Add(string label, SeasonalBackground.Scene scene, bool forceFall = false)
+        {
+            var button = new Button { Content = label, HorizontalAlignment = HorizontalAlignment.Stretch };
+            button.Click += (_, _) => _ambientBackground!.PreviewWinter(scene, forceFall);
+            buttons.Children.Add(button);
+        }
+        Add("Бульдозер", SeasonalBackground.Scene.Plow);
+        Add("Человек с санками", SeasonalBackground.Scene.Sled);
+        Add("Порыв ветра", SeasonalBackground.Scene.Wind);
+        Add("Человек с ёлкой", SeasonalBackground.Scene.Tree);
+        Add("Падение с ёлкой", SeasonalBackground.Scene.Tree, forceFall: true);
+        panel.Activated += (_, args) =>
+        {
+            _winterPanelActive = args.WindowActivationState != WindowActivationState.Deactivated;
+            QueueBackgroundActivity();
+        };
+        bool open = true;
+        panel.Closed += (_, _) => { open = false; _winterPanelActive = false; QueueBackgroundActivity(); };
+        Closed += (_, _) => { if (open) panel.Close(); };
+        panel.AppWindow.ResizeClient(new Windows.Graphics.SizeInt32(280, 285));
+        panel.Activate();
+    }
+#endif
 
     internal void ApplyBackgroundMotion(bool acrylic)
     {

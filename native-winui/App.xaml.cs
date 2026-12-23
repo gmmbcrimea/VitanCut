@@ -166,6 +166,9 @@ public partial class App : Application
             _mainWindow = main;
             main.Activate();
             startup.Close();
+#if VITANCUT_SEASON_PREVIEW
+            if (Paths.IsDevelopment && commandLine.Contains("--winter-test")) main.OpenWinterControls();
+#endif
 #if VITANCUT_RESERVE_CHECKS
             await main.CheckReserveWindowsAsync();
             return;

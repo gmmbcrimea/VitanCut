@@ -22,6 +22,13 @@ internal sealed class AmbientBackground : IDisposable
     private string season = "";
 #if VITANCUT_SEASON_PREVIEW || VITANCUT_BACKGROUND_CHECKS
     private int? previewMonth;
+    internal void PreviewWinter(SeasonalBackground.Scene scene, bool forceFall)
+    {
+        previewMonth = 1;
+        Apply("season", lastAccent, lastDark, speed);
+        SeasonChanged?.Invoke();
+        seasonal?.Preview(scene, sceneSeconds, Surface.ActualWidth, forceFall);
+    }
     internal string DisplayedSeason => season;
     internal bool CycleSeason(int direction)
     {
@@ -52,6 +59,7 @@ internal sealed class AmbientBackground : IDisposable
     internal SeasonalBackground? SeasonalScene => seasonal;
     private double speed = 1;
     private double phaseSeconds;
+    private double sceneSeconds;
     private double fadeSeconds;
     private double activity = 1;
     private const double PauseResumeSeconds = 1;
@@ -105,7 +113,7 @@ internal sealed class AmbientBackground : IDisposable
             seasonal?.Dispose();
             seasonal = null;
             season = currentSeason;
-            phaseSeconds = 0;
+            phaseSeconds = sceneSeconds = 0;
             fadeSeconds = active ? 0 : .35;
             activity = 0;
             if (mode == "season")
@@ -143,6 +151,7 @@ internal sealed class AmbientBackground : IDisposable
                 time.Restart();
                 activity = Math.Clamp(activity + (active ? 1 : -1) * elapsed / PauseResumeSeconds, 0, 1);
                 phaseSeconds += elapsed * speed * MotionRate;
+                sceneSeconds += elapsed * MotionRate;
                 fadeSeconds += elapsed;
                 Draw();
                 if (!active && activity <= 0) { timer.Stop(); time.Stop(); }
@@ -198,7 +207,7 @@ internal sealed class AmbientBackground : IDisposable
         Decorations.Opacity = Surface.Opacity;
         if (seasonal is not null)
         {
-            seasonal.Draw(seconds, width, height, active ? DateTime.Now.TimeOfDay : null);
+            seasonal.Draw(seconds, width, height, active ? DateTime.Now.TimeOfDay : null, sceneSeconds);
             return;
         }
         gradient.StartPoint = new Point(.12 + .1 * Math.Sin(seconds * .3), 0);

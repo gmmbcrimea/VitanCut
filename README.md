@@ -8,7 +8,7 @@
   <a href="docs/blue-demo.png"><img src="docs/blue-demo.png" width="49%" alt="Каталог демо-материалов: синяя тема"></a>
 </p>
 
-[Скачать для Windows x64](https://github.com/gmmbcrimea/VitanCut/releases/latest) · [Что нового в 1.4.2](release-notes/v1.4.2.md)
+[Скачать для Windows x64](https://github.com/gmmbcrimea/VitanCut/releases/latest) · [Что нового в 1.4.3](release-notes/v1.4.3.md)
 
 ## Скриншоты
 
@@ -73,7 +73,7 @@ dotnet run --project native-winui-tests/VitanCut.CoreChecks.csproj -c Release
 Для локальной portable-упаковки:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File native-winui/package-portable.ps1 -Version 1.4.2
+powershell -ExecutionPolicy Bypass -File native-winui/package-portable.ps1 -Version 1.4.3
 ```
 
 ## Публикация обновления

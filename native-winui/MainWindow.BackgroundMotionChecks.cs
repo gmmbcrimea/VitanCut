@@ -92,13 +92,11 @@ public sealed partial class MainWindow
                 CheckFireworks(5, false);
                 CheckFireworks(3600, true);
                 CheckFireworks(3605, false);
-                var longest = 0;
                 for (var frame = 0; frame < 1200; frame++)
                 {
                     scene.Draw(frame * .05, Root.ActualWidth, Root.ActualHeight, TimeSpan.FromMinutes(1));
-                    longest = Math.Max(longest, scene.LongestTrail);
                 }
-                Check(longest == 10, "Each walker leaves at most ten prints and a full trail reaches ten");
+                Check(scene.SnowOnFloor, "Snow accumulates on the bottom edge");
                 Check(scene.SnowyEdges > 0, "Snow settles on panel edges");
                 Check(!AccentSelector.IsEnabled && ((SolidColorBrush)Root.Resources["MainAccent"]).Color == Microsoft.UI.Colors.White, "White accent locked in winter");
                 Check(scene.SnowyButtons > 0, "Falling flakes deposit persistent snow on visible buttons");
