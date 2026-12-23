@@ -1340,6 +1340,21 @@ var library = new MaterialService(state);
 var textureState = new AppState();
 var textureDatabasePath = Path.Combine(output, "material-textures.json");
 textureState.Load(textureDatabasePath);
+var coloredSheet = textureState.Database.Materials[ColoredBoards.Category]
+    .First(material => material.Group == ColoredBoards.Group);
+coloredSheet.Name = "Сатин (Шампань)";
+coloredSheet.Cost = 100;
+var coloredProduct = new Product
+{
+    Details = [new Detail { Type = ColoredBoards.Category, MaterialId = coloredSheet.Id,
+        LengthExpr = "1000", WidthExpr = "500", Qty = 2 }]
+};
+var coloredProject = new Project { Products = [coloredProduct], Payrolls = [new Payroll { Mode = "area", Rate = 50 }] };
+Check(Calculator.Product(textureState, coloredProduct).Area == 1 &&
+      Calculator.ProductUnitPrices(textureState, coloredProject, coloredProduct).WithPayroll == 150 &&
+      CuttingService.HasCuttableParts(textureState, coloredProject) &&
+      CuttingService.FilterDetailingReportToDsp(CuttingService.BuildDetailingReport(textureState, coloredProject)).Products.Count == 1,
+    "Colored chipboard contributes area, payroll and DSP reports even when renamed");
 var textureLibrary = new MaterialService(textureState);
 foreach (var unit in new[] { "m2", "lm", "pc" })
 {

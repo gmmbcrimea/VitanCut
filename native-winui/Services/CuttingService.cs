@@ -250,7 +250,10 @@ public static class CuttingService
                 return new DetailingRow(
                     Text(detail.Name), Text(detail.Type), Text(calc.Material?.Name ?? ""), totalQty,
                     calc.Length, calc.Width, calc.Usage * productQty, calc.Cost * productQty,
-                    calc.RawArea * productQty, DetailIssue(calc), DetailRotation.IsLocked(detail, calc.Material));
+                    calc.RawArea * productQty, DetailIssue(calc), DetailRotation.IsLocked(detail, calc.Material))
+                {
+                    IsDsp = ColoredBoards.IsDsp(calc.Material)
+                };
             }).ToList();
 
             return new DetailingProduct(
@@ -276,7 +279,7 @@ public static class CuttingService
         var products = report.Products
             .Select(product => product with
             {
-                Rows = product.Rows.Where(row => row.MaterialName.Contains("ДСП", StringComparison.OrdinalIgnoreCase)).ToList()
+                Rows = product.Rows.Where(row => row.IsDsp || row.MaterialName.Contains("ДСП", StringComparison.OrdinalIgnoreCase)).ToList()
             })
             .Where(product => product.Rows.Count > 0)
             .ToList();
@@ -317,7 +320,7 @@ public static class CuttingService
     {
         if (scope == CutReportScope.All) return true;
         if (material is null) return false;
-        var isDsp = material.Name.Contains("ДСП", StringComparison.OrdinalIgnoreCase);
+        var isDsp = ColoredBoards.IsDsp(material);
         return scope == CutReportScope.MainDsp ? isDsp : !isDsp;
     }
 
@@ -561,7 +564,11 @@ public sealed record DetailingReport(string ProjectName, string Counterparty, st
     public string CounterpartyLogo { get; init; } = "";
 }
 public sealed record DetailingProduct(string Name, double Length, double Depth, double Height, double Qty, string Image, List<DetailingRow> Rows, List<DetailingFixedSize> FixedSizes, bool HasLegs, double LegHeight);
-public sealed record DetailingRow(string DetailName, string Type, string MaterialName, double Qty, double Length, double Width, double Usage, double Cost, double Area, string Issue, bool RotationLocked = false) { public bool HasIssue => !string.IsNullOrWhiteSpace(Issue); }
+public sealed record DetailingRow(string DetailName, string Type, string MaterialName, double Qty, double Length, double Width, double Usage, double Cost, double Area, string Issue, bool RotationLocked = false)
+{
+    public bool HasIssue => !string.IsNullOrWhiteSpace(Issue);
+    public bool IsDsp { get; init; }
+}
 public sealed record DetailingFixedSize(string Name, double Value);
 public sealed record DetailingIssue(string ProductName, string DetailName, string Message);
 public sealed record DetailingSummary(double Area, double Cost, double DetailQuantity);

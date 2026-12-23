@@ -43,6 +43,9 @@ public static class ColoredBoards
     public const string Category = "Пиломатериалы";
     public const string Group = "ЛДСП 16 мм цветное";
 
+    public static bool IsDsp(Material? material) => material is not null &&
+        (material.Group == Group || material.Name.Contains("ДСП", StringComparison.OrdinalIgnoreCase));
+
     public static void Initialize(Database database)
     {
         if (database.ColoredBoardsInitialized && database.ChampagneBoardInitialized && database.KronospanColorRangeInitialized) return;

@@ -16,7 +16,8 @@ public static class Calculator
         var width = widthResult.Value;
         var qty = detail.Qty <= 0 ? 1 : detail.Qty;
         var rawArea = length * width * qty / 1_000_000d;
-        var isProjectArea = unit == "m2" && Contains(detail.Type, material?.Name, "дсп", "двп", "лдсп");
+        var isProjectArea = unit == "m2" && (ColoredBoards.IsDsp(material) ||
+            Contains(detail.Type, material?.Name, "дсп", "двп", "лдсп"));
         var area = isProjectArea ? rawArea : 0;
         var usage = unit switch
         {
@@ -86,7 +87,7 @@ public static class Calculator
                 raw += calc.RawArea * productQty;
                 var cost = calc.Cost * productQty;
                 allMaterialCost += cost;
-                if (calc.Material?.Name.Contains("ДСП", StringComparison.OrdinalIgnoreCase) == true) dspCost += cost;
+                if (ColoredBoards.IsDsp(calc.Material)) dspCost += cost;
             }
         }
 
