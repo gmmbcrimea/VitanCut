@@ -39,7 +39,24 @@ public sealed partial class MainWindow
         {
             reserve.Configure(on, directory);
             Refresh();
-            if (reserve.IsConfigured) reserve.TryAcquire();
+        }
+
+        async Task OfferRestartAsync()
+        {
+            if (!reserve.IsConfigured || enabled.XamlRoot is not { } root) return;
+            var dialog = new ContentDialog
+            {
+                XamlRoot = root,
+                RequestedTheme = enabled.ActualTheme,
+                Title = UiText.Get("Резервная база настроена"),
+                Content = UiText.Get("Перезапустите приложение, чтобы подключить резервную базу. Перед перезапуском сохраните открытые карточки."),
+                PrimaryButtonText = UiText.Get("Перезапустить сейчас"),
+                CloseButtonText = UiText.Get("Позже"),
+                DefaultButton = ContentDialogButton.Close
+            };
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            App.RestartRequested = true;
+            Close();
         }
 
         async Task ReportFailure(Exception error) =>
@@ -47,7 +64,11 @@ public sealed partial class MainWindow
 
         enabled.Click += async (_, _) =>
         {
-            try { Apply(enabled.IsChecked == true, reserve.Configuration.Directory); }
+            try
+            {
+                Apply(enabled.IsChecked == true, reserve.Configuration.Directory);
+                if (enabled.IsChecked == true) await OfferRestartAsync();
+            }
             catch (Exception error) when (ReserveError(error))
             {
                 enabled.IsChecked = reserve.Configuration.Enabled;
@@ -64,7 +85,11 @@ public sealed partial class MainWindow
                 picker.FileTypeFilter.Add("*");
                 InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle((Window?)_settingsWindow ?? this));
                 if (await picker.PickSingleFolderAsync() is { } folder && reserve.Configuration.Enabled)
+                {
+                    if (string.Equals(reserve.Configuration.Directory, folder.Path, StringComparison.OrdinalIgnoreCase)) return;
                     Apply(true, folder.Path);
+                    await OfferRestartAsync();
+                }
             }
             catch (Exception error) when (ReserveError(error)) { await ReportFailure(error); }
             finally { choose.IsEnabled = true; }

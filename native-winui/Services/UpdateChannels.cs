@@ -9,7 +9,7 @@ public sealed record UpdateIndex(int SchemaVersion, List<UpdatePackage> Packages
 
 public static class UpdateChannels
 {
-    public const string IndexUrl = "https://raw.githubusercontent.com/gmmbcrimea/VitanCut-updates/main/channels/index.json";
+    public const string IndexUrl = "https://raw.githubusercontent.com/gmmbcrimea/VitanCut-updates/refs/heads/main/channels/index.json";
     public static string Normalize(string? channel) => channel == "preview" ? "preview" : "release";
     public static bool SafeUrl(string? value) => Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
         uri.Scheme == "https" && uri.UserInfo.Length == 0 && uri.Host == "github.com" &&

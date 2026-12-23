@@ -37,9 +37,46 @@ internal sealed class ReserveDatabaseSync(string dataRoot) : IDisposable
     internal void MarkPending() => AtomicJsonFile.Write(CheckpointPrefix + ".pending.json", JsonSerializer.Serialize(DateTimeOffset.UtcNow));
     internal void ClearPending() => File.Delete(CheckpointPrefix + ".pending.json");
 
+    internal bool TryRestoreOnFirstConnection(AppState state)
+    {
+        if (store is not { } target) return false;
+        var basePath = CheckpointPrefix + ".baseline.json";
+        if (File.Exists(basePath) || !IsStarterDatabase(state.Database) ||
+            target.Read() is not { } snapshot) return false;
+
+        state.ReplaceFromCloudSnapshot(CloudEntityMerge.SerializeDatabase(snapshot.Database));
+        AtomicJsonFile.Write(basePath, CloudEntityMerge.SerializeDatabase(snapshot.Database));
+        ClearPending();
+        return true;
+    }
+
+    private static bool IsStarterDatabase(Database database)
+    {
+        if (database.Projects.Count != 0 || database.Catalog.Values.Any(products => products.Count != 0) ||
+            database.CounterpartyLogos.Count != 0 || database.ProductGroups.Count != 0) return false;
+
+        var starter = new Database();
+        ColoredBoards.Initialize(starter);
+        if (database.Counterparties.Except(starter.Counterparties).Any() ||
+            database.MaterialGroups.Except(starter.MaterialGroups).Any()) return false;
+
+        static string Fingerprint(Material material)
+        {
+            var data = JsonSerializer.SerializeToNode(material)!.AsObject();
+            data.Remove(nameof(Material.Id));
+            data.Remove(nameof(Material.CreatedAt));
+            return data.ToJsonString();
+        }
+
+        return database.Materials.All(pair => pair.Value.Count == 0 ||
+            starter.Materials.TryGetValue(pair.Key, out var defaults) &&
+            !pair.Value.Select(Fingerprint).Except(defaults.Select(Fingerprint)).Any());
+    }
+
     internal async Task<DateTimeOffset?> UpdateAsync(AppState state, Func<CloudEntityConflict, Task<bool?>>? choose = null)
     {
         if (store is not { } target) throw new InvalidOperationException("Reserve database is not locked.");
+        if (TryRestoreOnFirstConnection(state)) return target.Read()!.SavedAt;
         var previous = target.Read();
         var basePath = CheckpointPrefix + ".baseline.json";
         var baseline = File.Exists(basePath) ? CloudEntityMerge.DeserializeDatabase(File.ReadAllText(basePath)) : null;

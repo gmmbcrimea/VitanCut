@@ -14,7 +14,6 @@ public sealed partial class MainWindow
     private void LoadAppearanceOptions()
     {
         var preferences = App.Preferences.Current;
-        MoreTransparencySwitch.IsOn = preferences.MoreTransparency;
         SelectOption(AnimationSpeedBox, InterfaceOptions.Speed(preferences.AnimationSpeed).ToString(CultureInfo.InvariantCulture));
         SelectOption(CursorRevealRadiusBox, InterfaceOptions.Radius(preferences.CursorRevealRadius).ToString(CultureInfo.InvariantCulture));
         SelectOption(CutFileNameFormatBox, InterfaceOptions.FileNameFormat(preferences.CutFileNameFormat));
@@ -26,7 +25,13 @@ public sealed partial class MainWindow
 
     private void RefreshAppearanceControlStates()
     {
-        MoreTransparencySwitch.IsEnabled = App.Preferences.Current.AcrylicBackgroundEnabled;
+        var preferences = App.Preferences.Current;
+        var seasonal = preferences.BackgroundMotion == "season";
+        MoreTransparencySwitch.IsEnabled = preferences.AcrylicBackgroundEnabled && !seasonal;
+        var wasLoading = _loadingSettings;
+        _loadingSettings = true;
+        try { MoreTransparencySwitch.IsOn = seasonal || preferences.MoreTransparency; }
+        finally { _loadingSettings = wasLoading; }
         AnimationSpeedBox.IsEnabled = App.Preferences.Current.AnimationsEnabled;
         CursorRevealRadiusBox.IsEnabled = App.Preferences.Current.CursorRevealEnabled;
     }

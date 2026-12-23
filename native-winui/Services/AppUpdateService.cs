@@ -97,7 +97,9 @@ public sealed partial class AppUpdateService
                 "Проверка обновлений отключена в изолированном режиме разработки."));
         try
         {
-            using (var catalogue = await _client.GetAsync(UpdateChannels.IndexUrl, cancellationToken))
+            using var indexRequest = new HttpRequestMessage(HttpMethod.Get, UpdateChannels.IndexUrl);
+            indexRequest.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true, MaxAge = TimeSpan.Zero };
+            using (var catalogue = await _client.SendAsync(indexRequest, cancellationToken))
             {
                 if (catalogue.IsSuccessStatusCode)
                 {

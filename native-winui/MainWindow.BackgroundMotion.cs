@@ -135,7 +135,10 @@ public sealed partial class MainWindow
     private void BackgroundMotionChanged(object sender, SelectionChangedEventArgs args)
     {
         if (_loadingSettings || _settingsSurface.BackgroundMotionBox.SelectedItem is not ComboBoxItem item) return;
-        App.Preferences.SetBackgroundMotion(item.Tag?.ToString() ?? "off");
+        if (Equals(item.Tag, "season")) App.Preferences.EnableSeason();
+        else App.Preferences.SetBackgroundMotion(item.Tag?.ToString() ?? "off");
+        AcrylicBackgroundSwitch.IsOn = App.Preferences.Current.AcrylicBackgroundEnabled;
+        RefreshAppearanceControlStates();
         App.Preferences.Apply(this);
     }
 }

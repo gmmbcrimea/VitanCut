@@ -267,7 +267,7 @@ public static class ThemeService
         var contrast = new AccessibilitySettings().HighContrast;
         var effects = system.AdvancedEffectsEnabled && !contrast;
         var transparent = BackdropPolicy.UseAcrylic(preferences.AcrylicBackgroundEnabled, effects, contrast);
-        var sectionsTransparent = transparent && preferences.MoreTransparency;
+        var sectionsTransparent = transparent && (preferences.MoreTransparency || preferences.BackgroundMotion == "season");
         var dark = preferences.Theme == "dark" || (preferences.Theme == "auto" && system.GetColorValue(UIColorType.Background).R < 80);
         var background = system.GetColorValue(UIColorType.Background);
         var foreground = system.GetColorValue(UIColorType.Foreground);

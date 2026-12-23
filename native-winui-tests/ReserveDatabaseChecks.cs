@@ -41,6 +41,28 @@ internal static class ReserveDatabaseChecks
         check(sync.TryAcquire() && await sync.UpdateAsync(a) is not null, "Reserve sync publishes the initial snapshot");
         sync.Dispose();
 
+        var newcomer = Client("reserve-new-client");
+        using (var firstConnection = new ReserveDatabaseSync(Path.Combine(output, "reserve-new-client")))
+        {
+            firstConnection.Configure(true, shared);
+            newcomer.Database.Preferences.BackgroundMotion = "off";
+            check(firstConnection.TryAcquire() && firstConnection.TryRestoreOnFirstConnection(newcomer) &&
+                newcomer.Database.Projects.Single().Id == "a" &&
+                newcomer.Database.Preferences.BackgroundMotion == "off" &&
+                !firstConnection.TryRestoreOnFirstConnection(newcomer),
+                "A fresh installation restores the reserve snapshot once without conflicts and keeps local appearance");
+        }
+
+        var edited = Client("reserve-edited-client");
+        edited.Database.Materials["ЛДСП"][0].Cost++;
+        using (var firstConnection = new ReserveDatabaseSync(Path.Combine(output, "reserve-edited-client")))
+        {
+            firstConnection.Configure(true, shared);
+            check(firstConnection.TryAcquire() && !firstConnection.TryRestoreOnFirstConnection(edited) &&
+                edited.Database.Projects.Count == 0,
+                "A changed starter material prevents automatic replacement on first reserve connection");
+        }
+
         using (var external = ReserveDatabaseStore.TryOpen(shared)!)
         {
             check(!sync.TryAcquire(), "A busy reserve is not overwritten");

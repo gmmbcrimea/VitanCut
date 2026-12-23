@@ -598,7 +598,8 @@ var accentState = new AppState();
 var accentPath = Path.Combine(output, "accent-preferences.json");
 accentState.Load(accentPath);
 Check(accentState.Database.Preferences.CursorRevealEnabled, "Cursor reveal defaults on for existing databases");
-Check(!accentState.Database.Preferences.AcrylicBackgroundEnabled, "Acrylic defaults off for existing databases");
+Check(accentState.Database.Preferences.AcrylicBackgroundEnabled &&
+    accentState.Database.Preferences.BackgroundMotion == "waves", "New installations default to Acrylic and waves");
 accentState.Database.Preferences.AcrylicBackgroundEnabled = true;
 accentState.Save();
 accentState.Load(accentPath);

@@ -179,14 +179,14 @@ public sealed class AppPreferences
     public bool CompactMode { get => InterfaceScale != "large"; set => InterfaceScale = value ? "normal" : "large"; }
     public string InterfaceScale { get; set; } = "normal";
     public bool MoreTransparency { get; set; }
-    public string BackgroundMotion { get; set; } = "off";
+    public string BackgroundMotion { get; set; } = "waves";
     public double AnimationSpeed { get; set; } = 1;
     public double CursorRevealRadius { get; set; } = 1;
     public string CutFileNameFormat { get; set; } = "project-date";
     public string DetailingFileNameFormat { get; set; } = "project-date";
     public string RemainderColor { get; set; } = "green";
     public bool ContrastCutLines { get; set; }
-    public bool AcrylicBackgroundEnabled { get; set; }
+    public bool AcrylicBackgroundEnabled { get; set; } = true;
     public bool AnimationsEnabled { get; set; } = true;
     public bool CursorRevealEnabled { get; set; } = true;
     public string CutPalette { get; set; } = "blue";

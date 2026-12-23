@@ -449,11 +449,27 @@ public sealed partial class MainWindow : Window
 
     private void StartBackgroundTimers()
     {
+        var seasonReminder = DispatcherQueue.CreateTimer();
+        seasonReminder.Interval = TimeSpan.FromMinutes(1);
+        seasonReminder.IsRepeating = false;
+        seasonReminder.Tick += (_, _) =>
+        {
+            if (_shutdownRequested || _shutdownInProgress || App.Preferences.Current.BackgroundMotion == "season") return;
+            NotificationCenter.Publish("Доступна тема «Сезон»", "Оформление меняется в зависимости от времени года.", "Включить", () =>
+            {
+                if (_shutdownRequested || _shutdownInProgress || App.Preferences.Current.BackgroundMotion == "season") return;
+                App.Preferences.EnableSeason();
+                App.Preferences.Apply(this);
+                LoadSettings();
+            });
+        };
+        seasonReminder.Start();
         _updateTimer ??= new Timer(_ => QueueBackgroundOperation(CheckForUpdatesAsync, "Не удалось проверить обновления"));
         _updateTimer.Change(TimeSpan.Zero, TimeSpan.FromMinutes(30));
         ConfigureCloudPublishTimer();
         Closed += (_, _) =>
         {
+            seasonReminder.Stop();
             _updateTimer?.Dispose();
             _cloudPublishTimer?.Dispose();
         };

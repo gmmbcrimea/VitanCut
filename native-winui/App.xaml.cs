@@ -202,7 +202,7 @@ public partial class App : Application
         try
         {
             Reserve.Load();
-            if (Reserve.TryAcquire() && Reserve.IsPending)
+            if (Reserve.TryAcquire() && !Reserve.TryRestoreOnFirstConnection(State) && Reserve.IsPending)
                 await Reserve.UpdateAsync(State);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException or InvalidOperationException)

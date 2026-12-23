@@ -9,7 +9,7 @@ using Microsoft.UI.Xaml.Automation.Peers;
 
 namespace VitanCut.WinUI.Services;
 
-public sealed record AppNotification(string Title, string Message, DateTime CreatedAt);
+public sealed record AppNotification(string Title, string Message, DateTime CreatedAt, string? ActionLabel = null, Action? Invoke = null);
 
 public static class NotificationCenter
 {
@@ -17,9 +17,9 @@ public static class NotificationCenter
     public static event Action<AppNotification>? Published;
     public static IReadOnlyList<AppNotification> History => HistoryItems.ToArray();
 
-    public static void Publish(string title, string message)
+    public static void Publish(string title, string message, string? actionLabel = null, Action? action = null)
     {
-        var item = new AppNotification(UiText.Get(title), UiText.Get(message), DateTime.Now);
+        var item = new AppNotification(UiText.Get(title), UiText.Get(message), DateTime.Now, actionLabel, action);
         HistoryItems.Insert(0, item);
         if (HistoryItems.Count > 10) HistoryItems.RemoveAt(HistoryItems.Count - 1);
         Published?.Invoke(item);
@@ -32,6 +32,8 @@ public sealed class NotificationOverlay : Grid
     private readonly Border _toast;
     private readonly TextBlock _title;
     private readonly TextBlock _message;
+    private readonly Button _action;
+    private AppNotification? _current;
     private readonly DispatcherQueueTimer _timer;
     private readonly Flyout _historyFlyout;
     private readonly StackPanel _historyList;
@@ -58,6 +60,8 @@ public sealed class NotificationOverlay : Grid
         var body = new StackPanel { Spacing = 3 };
         body.Children.Add(_title);
         body.Children.Add(_message);
+        _action = new Button { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 5, 0, 0) };
+        body.Children.Add(_action);
         _toast = new Border
         {
             Padding = new Thickness(14, 11, 14, 11),
@@ -127,6 +131,13 @@ public sealed class NotificationOverlay : Grid
         _timer.Interval = TimeSpan.FromSeconds(5);
         _timer.IsRepeating = false;
         _timer.Tick += (_, _) => HideToast();
+        _action.Click += (_, _) =>
+        {
+            var invoke = _current?.Invoke;
+            _timer.Stop();
+            HideToast();
+            invoke?.Invoke();
+        };
         NotificationCenter.Published += OnPublished;
         Unloaded += (_, _) => NotificationCenter.Published -= OnPublished;
     }
@@ -135,12 +146,16 @@ public sealed class NotificationOverlay : Grid
     {
         DispatcherQueue.TryEnqueue(() =>
         {
+            _current = item;
+            _action.Content = item.ActionLabel is { } label ? UiText.Get(label) : null;
+            _action.Visibility = item.Invoke is null ? Visibility.Collapsed : Visibility.Visible;
             _title.Text = item.Title;
             _message.Text = item.Message;
             AutomationProperties.SetName(_toast,item.Title + ". " + item.Message);
             _toast.Visibility = Visibility.Visible;
             FrameworkElementAutomationPeer.FromElement(_toast)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
             _timer.Stop();
+            _timer.Interval = TimeSpan.FromSeconds(item.Invoke is null ? 5 : 20);
             AnimateToast(0, 1, null);
             _timer.Start();
         });
@@ -193,6 +208,12 @@ public sealed class NotificationOverlay : Grid
             var entry = new StackPanel { Spacing = 3 };
             entry.Children.Add(new TextBlock { Text = $"{item.CreatedAt:HH:mm}  {item.Title}", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
             entry.Children.Add(new TextBlock { Text = item.Message, TextWrapping = TextWrapping.Wrap, Opacity = 0.82 });
+            if (item.Invoke is { } invoke && item.ActionLabel is { } label)
+            {
+                var button = new Button { Content = UiText.Get(label) };
+                button.Click += (_, _) => { _historyFlyout.Hide(); invoke(); };
+                entry.Children.Add(button);
+            }
             _historyList.Children.Add(entry);
             if (index < items.Count - 1)
                 _historyList.Children.Add(new Border { Height = 1, Background = (Brush)Application.Current.Resources["PanelStrokeBrush"] });
