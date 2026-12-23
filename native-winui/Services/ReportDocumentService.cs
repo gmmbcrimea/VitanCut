@@ -138,10 +138,6 @@ public static class ReportDocumentService
         {
             foreach (var product in report.Products)
             {
-                column.Item().PaddingTop(8).Text(product.Name).FontSize(13).SemiBold();
-                column.Item().Text($"{N(product.Length)} × {N(product.Depth)} × {N(product.Height)} мм · {N(product.Qty)} шт.");
-                if (report.IncludeImages && ProductImageData.Read(product.Image) is { } image)
-                    column.Item().Height(100).Image(image).FitArea();
                 column.Item().Table(table =>
                 {
                     table.ColumnsDefinition(columns =>
@@ -149,7 +145,20 @@ public static class ReportDocumentService
                         columns.RelativeColumn(2); columns.RelativeColumn(2); columns.RelativeColumn();
                         columns.RelativeColumn(); columns.RelativeColumn(); columns.RelativeColumn(); columns.RelativeColumn();
                     });
-                    Header(table, "Деталь", "Материал", "Кол-во", "Длина", "Ширина", "Квадратура", "Стоимость, руб.");
+                    table.Header(header =>
+                    {
+                        header.Cell().ColumnSpan(7).PaddingTop(8).Column(heading =>
+                        {
+                            heading.Item().Text(product.Name).FontSize(13).SemiBold();
+                            heading.Item().Text($"{N(product.Length)} × {N(product.Depth)} × {N(product.Height)} мм · {N(product.Qty)} шт.");
+                            if (report.IncludeImages && ProductImageData.Read(product.Image) is { } image)
+                                heading.Item().ShowOnce().Height(100).Image(image).FitArea();
+                        });
+                        foreach (var label in new[] { "Деталь", "Материал", "Кол-во", "Длина", "Ширина", "Квадратура", "Стоимость, руб." })
+                            header.Cell().Background(Colors.Blue.Lighten4).Padding(4).Text(label).SemiBold();
+                    });
+                    if (product.Rows.Count == 0)
+                        table.Cell().ColumnSpan(7).Padding(4).Text("Нет деталей");
                     foreach (var row in product.Rows)
                         Row(table, row.DetailName + (row.RotationLocked ? " (без поворота)" : ""), row.MaterialName, N(row.Qty), Dimension(row.Length), Dimension(row.Width), row.Area > 0 ? $"{N(row.Area)} м²" : "—", Money(row.Cost));
                 });
