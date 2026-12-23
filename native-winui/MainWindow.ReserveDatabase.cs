@@ -49,7 +49,7 @@ public sealed partial class MainWindow
                 XamlRoot = root,
                 RequestedTheme = enabled.ActualTheme,
                 Title = UiText.Get("Резервная база настроена"),
-                Content = UiText.Get("Перезапустите приложение, чтобы подключить резервную базу. Перед перезапуском сохраните открытые карточки."),
+                Content = UiText.Get("При следующем запуске данные из выбранной папки будут импортированы. Перед перезапуском сохраните открытые карточки."),
                 PrimaryButtonText = UiText.Get("Перезапустить сейчас"),
                 CloseButtonText = UiText.Get("Позже"),
                 DefaultButton = ContentDialogButton.Close

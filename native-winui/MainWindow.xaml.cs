@@ -163,6 +163,8 @@ public sealed partial class MainWindow : Window
             await OfferProductSessionRecoveryAsync();
             if (!App.Reserve.Configuration.Enabled)
                 NotificationCenter.Publish("Резервная база данных", "Рекомендуем настроить резервную базу в разделе «База данных».");
+            else if (App.Reserve.Configuration.ImportOnStartup)
+                NotificationCenter.Publish("Резервная база данных", "Импорт не выполнен. Проверьте доступ к папке. Повторим при следующем запуске.");
             StartBackgroundTimers();
             QueueBackgroundOperation(EnsureCloudHealthTaskAsync, "Фоновая проверка облака");
             await InitializeOnlineServicesAsync();
@@ -489,7 +491,7 @@ public sealed partial class MainWindow : Window
         var cloudOperationInProgress = App.Cloud.IsOperationInProgress;
         _shutdownInProgress = true;
         StopBackgroundTimers();
-        if (!App.Cloud.HasUnsyncedLocalChanges && !cloudOperationInProgress && !App.Reserve.IsConfigured)
+        if (!App.Cloud.HasUnsyncedLocalChanges && !cloudOperationInProgress && !App.Reserve.CanPublishOnExit)
         {
             _shutdownRequested = true;
             return;
@@ -536,7 +538,7 @@ public sealed partial class MainWindow : Window
             : "Изменения сохранены на этом компьютере и будут отправлены при следующем запуске. " + result.Message;
         try
         {
-            if (!result.Succeeded && App.Reserve.IsConfigured)
+            if (!result.Succeeded && App.Reserve.CanPublishOnExit)
                 await SaveReserveOnExitAsync(progressWindow);
             else
             {

@@ -41,6 +41,37 @@ internal static class ReserveDatabaseChecks
         check(sync.TryAcquire() && await sync.UpdateAsync(a) is not null, "Reserve sync publishes the initial snapshot");
         sync.Dispose();
 
+        var client = Client("reserve-restart");
+        client.Database.Projects.Add(new Project { Id = "local", Name = "Local" });
+        var root = Path.Combine(output, "reserve-restart");
+        using (var selection = new ReserveDatabaseSync(root))
+        {
+            selection.Configure(true, shared);
+            check(!selection.CanPublishOnExit && client.Database.Projects.Count == 1,
+                "Selecting a folder defers import and prevents pre-restart publication");
+        }
+        var snapshotPath = Path.Combine(shared, "vitancut-reserve.json");
+        var original = File.ReadAllText(snapshotPath);
+        using (var connection = new ReserveDatabaseSync(root))
+        {
+            connection.Load();
+            using (var busy = ReserveDatabaseStore.TryOpen(shared)!)
+            {
+                await connection.ConnectOnStartupAsync(client);
+                check(!connection.CanPublishOnExit && client.Database.Projects.Count == 1,
+                    "Busy folder leaves startup import pending");
+            }
+            connection.Load();
+            await connection.ConnectOnStartupAsync(client);
+            check(connection.CanPublishOnExit && client.Database.Projects.Select(p => p.Id).ToHashSet().SetEquals(["a", "local"])
+                && File.ReadAllText(snapshotPath) == original,
+                "Restart imports remote projects without replacing local projects or publishing to the reserve");
+            connection.Configure(false, shared);
+            connection.Load();
+            check(connection.Configuration.Directory == "" && !connection.Configuration.Enabled,
+                "Turning off the reserve clears the persisted folder");
+        }
+
         var newcomer = Client("reserve-new-client");
         using (var firstConnection = new ReserveDatabaseSync(Path.Combine(output, "reserve-new-client")))
         {

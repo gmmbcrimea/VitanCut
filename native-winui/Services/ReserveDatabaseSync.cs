@@ -5,7 +5,7 @@ using VitanCut.WinUI.Models;
 
 namespace VitanCut.WinUI.Services;
 
-internal sealed record ReserveConfiguration(bool Enabled, string Directory);
+internal sealed record ReserveConfiguration(bool Enabled, string Directory, bool ImportOnStartup = false);
 
 internal sealed class ReserveDatabaseSync(string dataRoot) : IDisposable
 {
@@ -13,6 +13,7 @@ internal sealed class ReserveDatabaseSync(string dataRoot) : IDisposable
     private ReserveDatabaseStore? store;
     internal ReserveConfiguration Configuration { get; private set; } = new(false, "");
     internal bool IsConfigured => Configuration.Enabled && Configuration.Directory.Length > 0;
+    internal bool CanPublishOnExit => IsConfigured && !Configuration.ImportOnStartup;
     private string CheckpointPrefix => Path.Combine(dataRoot, "reserve-" +
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Configuration.Directory.ToUpperInvariant()))));
     internal bool IsPending => IsConfigured && File.Exists(CheckpointPrefix + ".pending.json");
@@ -20,13 +21,17 @@ internal sealed class ReserveDatabaseSync(string dataRoot) : IDisposable
     internal void Load()
     {
         if (File.Exists(configPath))
+        {
             Configuration = JsonSerializer.Deserialize<ReserveConfiguration>(File.ReadAllText(configPath)) ?? new(false, "");
+            if (!Configuration.Enabled) Configure(false, "");
+        }
     }
 
     internal void Configure(bool enabled, string directory)
     {
-        var next = new ReserveConfiguration(enabled, string.IsNullOrWhiteSpace(directory) ? "" : Path.GetFullPath(directory));
-        if (next == Configuration) return;
+        var path = !enabled || string.IsNullOrWhiteSpace(directory) ? "" : Path.GetFullPath(directory);
+        if (Configuration.Enabled == enabled && Configuration.Directory == path) return;
+        var next = new ReserveConfiguration(enabled, path, path.Length > 0);
         AtomicJsonFile.Write(configPath, JsonSerializer.Serialize(next));
         Dispose();
         Configuration = next;
@@ -34,14 +39,30 @@ internal sealed class ReserveDatabaseSync(string dataRoot) : IDisposable
 
     internal bool TryAcquire() => IsConfigured && (store ??= ReserveDatabaseStore.TryOpen(Configuration.Directory)) is not null;
 
+    internal async Task ConnectOnStartupAsync(AppState state)
+    {
+        if (!TryAcquire()) return;
+        if (Configuration.ImportOnStartup)
+        {
+            // Read the selected folder before allowing this computer to publish to it.
+            if (!TryRestoreOnFirstConnection(state, selectedFolder: true))
+                await MergeAsync(state, null, importOnly: true);
+            var connected = Configuration with { ImportOnStartup = false };
+            AtomicJsonFile.Write(configPath, JsonSerializer.Serialize(connected));
+            Configuration = connected;
+        }
+        else if (!TryRestoreOnFirstConnection(state) && IsPending)
+            await UpdateAsync(state);
+    }
+
     internal void MarkPending() => AtomicJsonFile.Write(CheckpointPrefix + ".pending.json", JsonSerializer.Serialize(DateTimeOffset.UtcNow));
     internal void ClearPending() => File.Delete(CheckpointPrefix + ".pending.json");
 
-    internal bool TryRestoreOnFirstConnection(AppState state)
+    internal bool TryRestoreOnFirstConnection(AppState state, bool selectedFolder = false)
     {
         if (store is not { } target) return false;
         var basePath = CheckpointPrefix + ".baseline.json";
-        if (File.Exists(basePath) || !IsStarterDatabase(state.Database) ||
+        if ((!selectedFolder && File.Exists(basePath)) || !IsStarterDatabase(state.Database) ||
             target.Read() is not { } snapshot) return false;
 
         state.ReplaceFromCloudSnapshot(CloudEntityMerge.SerializeDatabase(snapshot.Database));
@@ -73,11 +94,16 @@ internal sealed class ReserveDatabaseSync(string dataRoot) : IDisposable
             !pair.Value.Select(Fingerprint).Except(defaults.Select(Fingerprint)).Any());
     }
 
-    internal async Task<DateTimeOffset?> UpdateAsync(AppState state, Func<CloudEntityConflict, Task<bool?>>? choose = null)
+    internal Task<DateTimeOffset?> UpdateAsync(AppState state, Func<CloudEntityConflict, Task<bool?>>? choose = null)
+        => MergeAsync(state, choose, importOnly: false);
+
+    private async Task<DateTimeOffset?> MergeAsync(AppState state, Func<CloudEntityConflict, Task<bool?>>? choose, bool importOnly)
     {
         if (store is not { } target) throw new InvalidOperationException("Reserve database is not locked.");
-        if (TryRestoreOnFirstConnection(state)) return target.Read()!.SavedAt;
+        if (!importOnly && TryRestoreOnFirstConnection(state)) return target.Read()!.SavedAt;
         var previous = target.Read();
+        if (importOnly && previous is null) return null;
+        bool conflicts = false;
         var basePath = CheckpointPrefix + ".baseline.json";
         var baseline = File.Exists(basePath) ? CloudEntityMerge.DeserializeDatabase(File.ReadAllText(basePath)) : null;
         var local = state.Database;
@@ -98,6 +124,11 @@ internal sealed class ReserveDatabaseSync(string dataRoot) : IDisposable
                 else if (there == before) selected = here;
                 else
                 {
+                    if (importOnly)
+                    {
+                        conflicts = true;
+                        continue;
+                    }
                     if (choose is null || await choose(new CloudEntityConflict(key, here, there)) is not { } keepLocal)
                         return null;
                     selected = keepLocal ? here : there;
@@ -107,10 +138,16 @@ internal sealed class ReserveDatabaseSync(string dataRoot) : IDisposable
             }
         }
 
-        MarkPending();
+        if (!importOnly || conflicts) MarkPending();
         if (previous is not null && !CloudEntityMerge.Snapshot(local).OrderBy(x => (x.Key.Type, x.Key.Id))
                 .SequenceEqual(map.OrderBy(x => (x.Key.Type, x.Key.Id))))
             state.ReplaceFromCloudSnapshot(CloudEntityMerge.SerializeDatabase(CloudEntityMerge.Restore(map, local.Preferences)));
+        if (importOnly)
+        {
+            // Preserve the old common ancestor for unresolved conflicts.
+            if (!conflicts) AtomicJsonFile.Write(basePath, CloudEntityMerge.SerializeDatabase(previous!.Database));
+            return previous!.SavedAt;
+        }
         target.Write(state.Database);
         AtomicJsonFile.Write(basePath, state.CreateCloudSnapshot());
         ClearPending();

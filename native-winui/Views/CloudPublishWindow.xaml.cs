@@ -23,6 +23,11 @@ public sealed partial class CloudPublishWindow : Window
         };
         App.Preferences.Apply(this);
         AppWindow.Resize(new SizeInt32(520, 290));
+        if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
+        {
+            presenter.IsResizable = false;
+            presenter.IsMaximizable = false;
+        }
     }
 
     public void Complete(bool succeeded, string message)
