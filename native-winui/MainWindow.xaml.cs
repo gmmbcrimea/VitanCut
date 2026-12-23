@@ -98,7 +98,7 @@ public sealed partial class MainWindow : Window
             splitter.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler(MaterialSplitterReleased), true);
             splitter.AddHandler(UIElement.PointerCaptureLostEvent, new PointerEventHandler(MaterialSplitterCaptureLost), true);
         }
-        var notifications = new NotificationOverlay();
+        var notifications = new NotificationOverlay(owner => _ambientBackground?.SeasonalScene?.ShedSnowFrom(owner));
         Grid.SetRowSpan(notifications, 2);
         Grid.SetColumnSpan(notifications, 2);
         Root.Children.Add(notifications);

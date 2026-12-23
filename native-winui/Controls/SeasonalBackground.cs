@@ -10,6 +10,7 @@ namespace VitanCut.WinUI.Controls;
 
 internal sealed class SeasonalBackground : IDisposable
 {
+    internal const string SnowDismissalTag = "snow-dismissal";
     private readonly string season;
     private readonly Canvas background;
     private readonly Canvas overlay;
@@ -39,7 +40,13 @@ internal sealed class SeasonalBackground : IDisposable
         else movingScrolls.Remove(scroll);
 
         // The overlay does not move with native scrolling; invalidate these ledges immediately.
-        foreach (var key in caps.Keys.Where(key => IsInside(key.Owner, scroll)).ToArray())
+        ShedSnowFrom(scroll);
+        if (!args.IsIntermediate) nextScan = 0;
+    }
+
+    internal void ShedSnowFrom(FrameworkElement owner)
+    {
+        foreach (var key in caps.Keys.Where(key => IsInside(key.Owner, owner)).ToArray())
         {
             var cap = caps[key];
             var stride = Math.Max(1, cap.Height.Length / 8);
@@ -48,7 +55,6 @@ internal sealed class SeasonalBackground : IDisposable
                     ShedFlake(cap.Bounds.Left + cap.Bounds.Width * i / (cap.Height.Length - 1), cap.Bounds.Top - cap.Height[i], 0);
             RemoveCap(key);
         }
-        if (!args.IsIntermediate) nextScan = 0;
     }
 
     private static bool IsInside(DependencyObject element, DependencyObject ancestor)
@@ -486,7 +492,8 @@ internal sealed class SeasonalBackground : IDisposable
         }
         void Visit(DependencyObject node, Rect viewport)
         {
-            if (node == background || node == overlay || node is UIElement { Visibility: Visibility.Collapsed } or UIElement { Opacity: <= .01 }) return;
+            if (node == background || node == overlay || node is FrameworkElement { Tag: SnowDismissalTag } ||
+                node is UIElement { Visibility: Visibility.Collapsed } or UIElement { Opacity: <= .01 }) return;
             if (node is FrameworkElement element)
             {
                 if (!element.IsLoaded || element.ActualHeight <= 0 || element.ActualWidth <= 0) return;

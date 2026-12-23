@@ -40,7 +40,7 @@ public sealed class NotificationOverlay : Grid
     private Storyboard? _animation;
     private long _animationVersion;
 
-    public NotificationOverlay()
+    public NotificationOverlay(Action<FrameworkElement>? shedSnow = null)
     {
         HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Stretch;
@@ -65,7 +65,7 @@ public sealed class NotificationOverlay : Grid
         _toast = new Border
         {
             Padding = new Thickness(14, 11, 14, 11),
-            CornerRadius = new CornerRadius(6),
+            CornerRadius = new CornerRadius(8),
             Background = (Brush)Application.Current.Resources["FloatingSurfaceBrush"],
             BorderBrush = (Brush)Application.Current.Resources["PanelStrokeBrush"],
             BorderThickness = new Thickness(1),
@@ -92,7 +92,10 @@ public sealed class NotificationOverlay : Grid
 
         _historyList = new StackPanel { Spacing = 10 };
         var presenter = new Style(typeof(FlyoutPresenter));
-        presenter.Setters.Add(new Setter(Control.BackgroundProperty, Application.Current.Resources["FloatingSurfaceBrush"]));
+        presenter.Setters.Add(new Setter(Control.BackgroundProperty, new SolidColorBrush(Microsoft.UI.Colors.Transparent)));
+        presenter.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(0)));
+        presenter.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(0)));
+        presenter.Setters.Add(new Setter(Control.CornerRadiusProperty, new CornerRadius(8)));
         _historyFlyout = new Flyout
         {
             FlyoutPresenterStyle = presenter,
@@ -131,6 +134,7 @@ public sealed class NotificationOverlay : Grid
         _timer.Interval = TimeSpan.FromSeconds(5);
         _timer.IsRepeating = false;
         _timer.Tick += (_, _) => HideToast();
+        _shedSnow = shedSnow;
         _action.Click += (_, _) =>
         {
             var invoke = _current?.Invoke;
@@ -149,6 +153,7 @@ public sealed class NotificationOverlay : Grid
             _current = item;
             _action.Content = item.ActionLabel is { } label ? UiText.Get(label) : null;
             _action.Visibility = item.Invoke is null ? Visibility.Collapsed : Visibility.Visible;
+            _toast.Tag = null;
             _title.Text = item.Title;
             _message.Text = item.Message;
             AutomationProperties.SetName(_toast,item.Title + ". " + item.Message);
@@ -161,7 +166,14 @@ public sealed class NotificationOverlay : Grid
         });
     }
 
-    private void HideToast() => AnimateToast(1, 0, () => _toast.Visibility = Visibility.Collapsed);
+    private readonly Action<FrameworkElement>? _shedSnow;
+
+    private void HideToast()
+    {
+        _toast.Tag = Controls.SeasonalBackground.SnowDismissalTag;
+        _shedSnow?.Invoke(_toast);
+        AnimateToast(1, 0, () => _toast.Visibility = Visibility.Collapsed);
+    }
 
     private void AnimateToast(double from, double to, Action? completed)
     {
