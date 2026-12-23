@@ -579,6 +579,7 @@
                               BorderThickness="1" CornerRadius="6" BorderBrush="Transparent" Background="Transparent">
                       <Grid>
                       <Expander Header="{Binding Name}" AutomationProperties.Name="{Binding Name}" IsExpanded="{Binding IsExpanded, Mode=TwoWay}" Visibility="{Binding GroupVisibility}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                        <StackPanel>
                         <ListView ItemsSource="{Binding Items}" Loaded="MaterialGroupListLoaded" PreviewKeyDown="MaterialListKeyDown" SelectionChanged="MaterialGroupSelectionChanged" ItemClick="MaterialItemClicked" IsItemClickEnabled="True"
                                   CanDragItems="True" DragItemsStarting="MaterialDragStarting" DragItemsCompleted="MaterialDragCompleted"
                                   RightTapped="ListViewRightTappedSelectItem" IsRightTapEnabled="True" SelectionMode="Extended">
@@ -588,6 +589,9 @@
                             </DataTemplate>
                           </ListView.ItemTemplate>
                         </ListView>
+                        <Button Content="Добавить" Visibility="{Binding AddColorVisibility}" Click="AddBoardColorClick"
+                                l10n:UiLocalization.Properties="Content"/>
+                        </StackPanel>
                       </Expander>
                       <ListView ItemsSource="{Binding Items}" Loaded="MaterialGroupListLoaded" PreviewKeyDown="MaterialListKeyDown" Visibility="{Binding PlainVisibility}" SelectionMode="Extended" ItemTemplate="{StaticResource MaterialChoiceTemplate}"
                                 CanDragItems="True" DragItemsStarting="MaterialDragStarting" DragItemsCompleted="MaterialDragCompleted"

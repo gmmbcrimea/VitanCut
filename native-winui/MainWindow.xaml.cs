@@ -1208,6 +1208,16 @@ public sealed partial class MainWindow : Window
 
     private void FillMaterial() => _materialPage.RenderSelected();
 
+    private async void AddBoardColorClick(object sender, RoutedEventArgs e)
+    {
+        if (_materialPage.SelectedCategory != ColoredBoards.Category ||
+            Root.XamlRoot is not { } root || !await CanDiscardMaterialEditsAsync()) return;
+        var category = _materialPage.SelectedCategory;
+        if (category is null) return;
+        if (await Views.MaterialCreateDialog.ShowAsync(this, root, category, coloredBoard: true) is { } choice)
+            RefreshMaterials(choice);
+    }
+
     private async void AddMaterialClick(object sender, RoutedEventArgs e)
     {
         try
@@ -1662,6 +1672,7 @@ public sealed partial class MainWindow : Window
 
     private async Task UpdateMaterialTexturePreviewAsync()
     {
+        MaterialUnitBox.IsEnabled = _materialPage.SelectedMaterial?.Material.Group != ColoredBoards.Group;
         var request = _materialPreviewRequests.Begin();
         var material = _materialPage.SelectedMaterial?.Material;
         var source = material?.Texture ?? "";

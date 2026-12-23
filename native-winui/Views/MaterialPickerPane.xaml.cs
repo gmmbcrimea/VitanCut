@@ -147,6 +147,26 @@ public sealed partial class MaterialPickerPane : UserControl
 
     private static string RowKind(MaterialPickerRow? row) => row?.Key.Kind.ToString() ?? "list";
 
+    private async void ColorSwatchContextChanged(FrameworkElement sender, DataContextChangedEventArgs args)
+    {
+        if (sender is not Image image) return;
+        var material = (args.NewValue as MaterialPickerRow)?.Option?.Choice.Material;
+        await ImagePreviewService.SetVisibleAsync(image, material?.Group == ColoredBoards.Group ? material.Texture : "");
+    }
+
+    private void BackToMaterialsClick(object sender, RoutedEventArgs args) => ShowColorChoices(null);
+
+    private void ShowColorChoices(string? category)
+    {
+        _scrollRequests.Begin();
+        _browse.ChooseColor(category);
+        PickerTitle.Text = UiText.Get(_browse.ChoosingColor ? "Выберите цвет ЛДСП" : "Выберите материал");
+        BackToMaterials.Visibility = _browse.ChoosingColor ? Visibility.Visible : Visibility.Collapsed;
+        EmptyText.Visibility = _browse.Rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        SizeDemandChanged?.Invoke();
+        if (_browse.Rows.Count > 0) ScrollTo(_browse.Rows[0], focus: true);
+    }
+
     private void RestartFilterTimer()
     {
         _filter.Stop();
@@ -161,7 +181,7 @@ public sealed partial class MaterialPickerPane : UserControl
         _scrollRequests.Begin();
         _browse.Filter(SearchBox.Text);
         _trace("picker.filter", _browse.Searching ? "search" : "all", _browse.MatchCount);
-        EmptyText.Visibility = _browse.MatchCount == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyText.Visibility = (_browse.ChoosingColor ? _browse.Rows.Count : _browse.MatchCount) == 0 ? Visibility.Visible : Visibility.Collapsed;
         SizeDemandChanged?.Invoke();
         if (_browse.Rows.Count != 0) ScrollTo(_browse.Rows[0]);
     }
@@ -192,6 +212,9 @@ public sealed partial class MaterialPickerPane : UserControl
         _trace("option.click", RowKind(row), null);
         switch (row.Key.Kind)
         {
+            case MaterialPickerRowKind.Group when row.Key.Item == ColoredBoards.Group:
+                ShowColorChoices(row.Key.Category);
+                break;
             case MaterialPickerRowKind.Category:
             case MaterialPickerRowKind.Group:
                 using (App.UiPerformance.Measure(UiWork.MaterialPickerExpand))

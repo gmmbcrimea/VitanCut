@@ -251,6 +251,7 @@ public sealed class AppState
             .Select(name => name.Trim()).Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
         Database.MaterialGroups ??= ["ЛДСП", "Фурнитура", "Кромка", "Прочее"];
         Database.Materials ??= new Database().Materials;
+        ColoredBoards.Initialize(Database);
         Database.Catalog ??= [];
         Database.Projects ??= [];
         Database.Preferences ??= new AppPreferences();

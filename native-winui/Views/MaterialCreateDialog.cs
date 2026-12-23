@@ -10,7 +10,7 @@ namespace VitanCut.WinUI.Views;
 
 internal static class MaterialCreateDialog
 {
-    public static async Task<MaterialChoice?> ShowAsync(Window owner, XamlRoot root, string category)
+    public static async Task<MaterialChoice?> ShowAsync(Window owner, XamlRoot root, string category, bool coloredBoard = false)
     {
         var fields = new StackPanel { Spacing = 12 };
         var name = new TextBox { Header = UiText.Get("Название") };
@@ -83,10 +83,28 @@ internal static class MaterialCreateDialog
             new TextBlock { Text = UiText.Get("Текстура материала"), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold }, image, upload, error })
             fields.Children.Add(control);
         unit.SelectedIndex = category == "Кромка" ? 1 : category is "ЛДСП" or "Пиломатериалы" ? 0 : 2;
+        if (coloredBoard)
+        {
+            unit.Visibility = Visibility.Collapsed;
+            length.Value = 2800;
+            width.Value = 2070;
+            edging.IsChecked = true;
+            texture = ColoredBoards.Swatch(0xCCCCCC);
+            name.Header = UiText.Get("Название цвета");
+            var picker = new ColorPicker { Color = Microsoft.UI.Colors.LightGray, IsAlphaEnabled = false };
+            fields.Children.Insert(1, new Button { Content = UiText.Get("Выбрать цвет"),
+                Flyout = new Flyout { Content = picker } });
+            picker.ColorChanged += async (_, args) =>
+            {
+                var color = args.NewColor;
+                texture = ColoredBoards.Swatch((color.R << 16) | (color.G << 8) | color.B);
+                await ImagePreviewService.SetVisibleAsync(image, texture);
+            };
+        }
         var dialog = new ContentDialog
         {
             XamlRoot = root, RequestedTheme = (root.Content as FrameworkElement)?.ActualTheme ?? ElementTheme.Default,
-            Title = $"{UiText.Get("Добавить материал")} · {category}",
+            Title = coloredBoard ? UiText.Get("Добавить цвет") : $"{UiText.Get("Добавить материал")} · {category}",
             Content = new ScrollViewer { Content = fields, MaxHeight = Math.Max(180, root.Size.Height - 230),
                 Width = Math.Max(240, Math.Min(440, root.Size.Width - 100)), HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled },
             PrimaryButtonText = UiText.Get("Сохранить"), CloseButtonText = UiText.Get("Отмена"),
@@ -100,7 +118,7 @@ internal static class MaterialCreateDialog
                 priceConversion.EnsureReady();
                 var material = new Material
                 {
-                    Name = name.Text.Trim(), Unit = Unit(), Cost = NumberBoxInput.Read(cost),
+                    Name = name.Text.Trim(), Group = coloredBoard ? ColoredBoards.Group : "", Unit = Unit(), Cost = NumberBoxInput.Read(cost),
                     WasteAllowancePercent = Unit() is "m2" or "lm" ? NumberBoxInput.Read(wasteAllowance) : 0,
                     PriceMode = Mode(), RollLength = Unit() == "lm" ? NumberBoxInput.Read(roll) : 0,
                     SheetLength = Unit() == "m2" ? NumberBoxInput.Read(length) : 0,

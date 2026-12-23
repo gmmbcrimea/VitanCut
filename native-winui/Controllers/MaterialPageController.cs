@@ -227,17 +227,21 @@ public sealed class MaterialPageController
         _items.ItemsSource = null;
         _groupedItems.ItemsSource = null;
         var choices = ChoicesInViewOrder.ToList();
-        var hasGroups = choices.Any(choice => !string.IsNullOrWhiteSpace(choice.Material.Group));
+        var showColoredBoards = SelectedCategory == ColoredBoards.Category;
+        var hasGroups = showColoredBoards || choices.Any(choice => !string.IsNullOrWhiteSpace(choice.Material.Group));
         _items.Visibility = hasGroups ? Visibility.Collapsed : Visibility.Visible;
         _groupedItems.Visibility = hasGroups ? Visibility.Visible : Visibility.Collapsed;
         if (hasGroups)
         {
-            _groupedItems.ItemsSource = new ObservableCollection<MaterialGroupView>(choices
+            var groups = new ObservableCollection<MaterialGroupView>(choices
                 .GroupBy(choice => string.IsNullOrWhiteSpace(choice.Material.Group) ? "" : choice.Material.Group.Trim(), StringComparer.CurrentCultureIgnoreCase)
                 .Select(group => new MaterialGroupView(group.Key, new ObservableCollection<MaterialChoice>(group))
                 {
                     IsExpanded = expansion?.GetValueOrDefault(group.Key, false) ?? false
                 }));
+            if (showColoredBoards && !groups.Any(group => group.Name == ColoredBoards.Group))
+                groups.Add(new MaterialGroupView(ColoredBoards.Group, []));
+            _groupedItems.ItemsSource = groups;
         }
         else
         {
@@ -257,6 +261,7 @@ public sealed class MaterialPageController
 
 public sealed class MaterialGroupView(string name, IReadOnlyList<MaterialChoice> items)
 {
+    public Visibility AddColorVisibility => Name == ColoredBoards.Group ? Visibility.Visible : Visibility.Collapsed;
     public bool IsExpanded { get; set; }
     public Visibility GroupVisibility => Name.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     public Visibility PlainVisibility => Name.Length == 0 ? Visibility.Visible : Visibility.Collapsed;

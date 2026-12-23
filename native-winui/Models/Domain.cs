@@ -2,6 +2,9 @@ namespace VitanCut.WinUI.Models;
 
 public sealed class Database
 {
+    public bool ColoredBoardsInitialized { get; set; }
+    public bool ChampagneBoardInitialized { get; set; }
+    public bool KronospanColorRangeInitialized { get; set; }
     public List<string> Counterparties { get; set; } = ["Частный заказчик", "Дилер"];
     public Dictionary<string, string> CounterpartyLogos { get; set; } = [];
     public List<string> ProductGroups { get; set; } = [];
@@ -33,6 +36,91 @@ public sealed class Database
             new() { Name = "Упаковка", Cost = 250, Unit = "pc" }
         ]
     };
+}
+
+public static class ColoredBoards
+{
+    public const string Category = "Пиломатериалы";
+    public const string Group = "ЛДСП 16 мм цветное";
+
+    public static void Initialize(Database database)
+    {
+        if (database.ColoredBoardsInitialized && database.ChampagneBoardInitialized && database.KronospanColorRangeInitialized) return;
+        const string category = Category;
+        database.Materials.TryAdd(category, []);
+        if (!database.MaterialGroups.Contains(category)) database.MaterialGroups.Add(category);
+        if (!database.ChampagneBoardInitialized)
+        {
+            Add("7045", "Сатин (Шампань) SU", 0xD5C9B6);
+            database.ChampagneBoardInitialized = true;
+        }
+        if (!database.KronospanColorRangeInitialized)
+        {
+            foreach (var (code, name, rgb) in new (string, string, int)[]
+            {
+                ("K110", "Белый", 0xF5F4F2), ("K101", "Белый фасадный", 0xEEEDE8),
+                ("K8100", "Белый жемчуг", 0xECEAE2), ("K8681", "Белый бриллиант", 0xFAFAF8),
+                ("K564", "Миндаль", 0xD6C6AD), ("K7031", "Кремовый", 0xE2D6BE),
+                ("0522", "Бежевый", 0xCBB99F), ("K191", "Холодный серый", 0xBEC1C2),
+                ("K112", "Каменный серый", 0xADA9A2), ("0540", "Серый Манхэттен", 0x9E9C99),
+                ("K1700", "Стальной серый", 0x878A8B), ("K197", "Серая шиншилла", 0xB8B8B3),
+                ("K171", "Сланцевый серый", 0x626664), ("K162", "Графитовый серый", 0x515354),
+                ("0515", "Песочный", 0xCBBDA6), ("K8533", "Макиато", 0xAD9784),
+                ("K7166", "Латте", 0xB6A690), ("K7190", "Зелёная мамба", 0x7F9D52),
+                ("K9551", "Красный оксид", 0x925346), ("K5982", "Мидия", 0xD6CBC0),
+                ("0244", "Петроль", 0x345D64), ("K301", "Капучино", 0xA89480),
+                ("K6299", "Кобальтовый серый", 0x777A80), ("K096", "Глинистый серый", 0x938B81),
+                ("K097", "Сумеречный синий", 0x666F82), ("K098", "Керамический красный", 0xA96657),
+                ("K5994", "Синий Алби", 0x637A92), ("K7181", "Тёмный шоколад", 0x52403A),
+                ("K166", "Базальт", 0x5E5C57), ("K512", "Нежный розовый", 0xC79791),
+                ("K513", "Маршмеллоу", 0xE7CCC6), ("K514", "Глубокая Сахара", 0xB98562),
+                ("K515", "Пряный красный", 0x984E46), ("K516", "Ириска", 0xBB8755),
+                ("K517", "Лазурный синий", 0x4D82A5), ("K518", "Синий прибой", 0x81A4B5),
+                ("K521", "Дымчатый зелёный", 0x758578), ("K680", "Каменный бежевый", 0xC1B5A4),
+                ("K681", "Макадамия", 0xBDAB96), ("K682", "Альпака", 0x9C8C7A),
+                ("K683", "Каджун", 0xA77562), ("K684", "Чёрный трюфель", 0x49443F),
+                ("K685", "Стальной синий", 0x617383), ("K687", "Тёмный лес", 0x414F43),
+                ("K522", "Алюминий флэш", 0xA8A9A7), ("K523", "Платиновый диск", 0xB5B4AE)
+            })
+                Add(code, name, rgb);
+            database.KronospanColorRangeInitialized = true;
+        }
+        if (database.ColoredBoardsInitialized) return;
+        foreach (var (code, name, rgb) in new (string, string, int)[]
+        {
+            ("K8685", "Снежно-белый", 0xF5F4ED), ("K5981", "Кашемир", 0xC8BCAE),
+            ("K519", "Мышиный серый", 0xA6A39D), ("K164", "Антрацит", 0x45464A),
+            ("K190", "Чёрный", 0x232326), ("0514", "Слоновая кость", 0xE9DAB9),
+            ("K134", "Солнечный жёлтый", 0xE9BA38), ("K132", "Оранжевый", 0xE17A32),
+            ("K7113", "Красный чили", 0xB83C38), ("K686", "Пудровый розовый", 0xD6ABB0),
+            ("K125", "Королевский синий", 0x355293), ("K8984", "Тёмно-синий", 0x29354C),
+            ("K7063", "Пастельный зелёный", 0xA6B99E), ("K520", "Тёмный изумруд", 0x33564F),
+            ("K9561", "Оксид зелёный", 0x6E7860)
+        })
+            Add(code, name, rgb);
+        database.ColoredBoardsInitialized = true;
+
+        void Add(string code, string name, int rgb)
+        {
+            var id = $"kronospan-uni-16-{code}";
+            if (database.Materials.Values.SelectMany(items => items).Any(item => item.Id == id)) return;
+            database.Materials[category].Add(new Material
+            {
+                Id = id, Group = Group, Name = $"{code} {name}", Unit = "m2",
+                SheetLength = 2800, SheetWidth = 2070, EdgeBandingEnabled = true, Texture = Swatch(rgb)
+            });
+        }
+    }
+
+    public static string Swatch(int rgb)
+    {
+        // A 1x1 24-bit BMP; the existing texture pipeline scales it for each surface.
+        byte[] bmp = [66, 77, 58, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0,
+            40, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 24, 0, 0, 0,
+            0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            (byte)rgb, (byte)(rgb >> 8), (byte)(rgb >> 16), 0];
+        return "data:image/bmp;base64," + Convert.ToBase64String(bmp);
+    }
 }
 
 public sealed class Project

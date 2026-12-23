@@ -65,11 +65,19 @@ internal sealed class MaterialPickerBrowse
     private readonly Dictionary<MaterialPickerRowKey, bool> _browseExpansion = [];
     private readonly Dictionary<MaterialPickerRowKey, bool> _searchExpansion = [];
     private string _query = "";
+    private string? _colorCategory;
     private MaterialPickerOption[] _matches;
     private readonly ObservableCollection<MaterialPickerRow> _rows = [];
     internal ReadOnlyObservableCollection<MaterialPickerRow> Rows { get; }
     internal bool Searching => _query.Length != 0;
     internal int MatchCount => _matches.Length;
+    internal bool ChoosingColor => _colorCategory is not null;
+
+    internal void ChooseColor(string? category)
+    {
+        _colorCategory = category;
+        Rebuild();
+    }
 
     internal MaterialPickerBrowse(IEnumerable<MaterialPickerOption> options, IEnumerable<string> categories, string addLabel,
         bool edgeOnly, string edgeCategory, bool legOnly = false)
@@ -125,7 +133,12 @@ internal sealed class MaterialPickerBrowse
             row.SetExpanded(expanded);
             return expanded;
         }
-        if (_directOnly)
+        if (_colorCategory is { } colorCategory)
+        {
+            foreach (var option in sections[colorCategory].Where(option => option.Choice.Material.Group == ColoredBoards.Group))
+                Add(MaterialPickerRowKind.Material, colorCategory, option.Choice.Material.Id, option.Label, option);
+        }
+        else if (_directOnly)
         {
             foreach (var option in _matches)
                 Add(MaterialPickerRowKind.Material, option.Choice.Type, option.Choice.Material.Id, option.Label, option);
