@@ -37,7 +37,12 @@ internal sealed class ReserveDatabaseSync(string dataRoot) : IDisposable
         Configuration = next;
     }
 
-    internal bool TryAcquire() => IsConfigured && (store ??= ReserveDatabaseStore.TryOpen(Configuration.Directory)) is not null;
+    internal bool TryAcquire()
+    {
+        if (!IsConfigured) return false;
+        if (store != null && !store.IsAvailable()) Dispose();
+        return (store ??= ReserveDatabaseStore.TryOpen(Configuration.Directory)) != null;
+    }
 
     internal async Task ConnectOnStartupAsync(AppState state)
     {
@@ -138,6 +143,7 @@ internal sealed class ReserveDatabaseSync(string dataRoot) : IDisposable
             }
         }
 
+        if (!target.IsAvailable()) throw new IOException("Другой ПК занял резервную базу. Объединение отложено.");
         if (!importOnly || conflicts) MarkPending();
         if (previous is not null && !CloudEntityMerge.Snapshot(local).OrderBy(x => (x.Key.Type, x.Key.Id))
                 .SequenceEqual(map.OrderBy(x => (x.Key.Type, x.Key.Id))))

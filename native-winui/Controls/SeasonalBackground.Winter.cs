@@ -10,8 +10,81 @@ namespace VitanCut.WinUI.Controls;
 internal sealed partial class SeasonalBackground
 {
     private SnowCap? floor;
-    internal enum Scene { Plow, Sled, Wind, Tree }
-    private static readonly Scene[] Scenes = Enum.GetValues<Scene>();
+    internal enum Scene { Plow, Sled, Wind, Tree, Dog }
+    private double nextPlow = 300, nextWind = 600;
+    private Scene NextScene(double time)
+    {
+        if (time >= nextPlow) { nextPlow += 300; return Scene.Plow; }
+        if (time >= nextWind) { nextWind += 600; return Scene.Wind; }
+        nextStart = time + SceneInterval;
+        if (Random.Shared.Next(10) < 3) return Scene.Dog;
+        return Random.Shared.Next(3) == 0 ? Scene.Tree : Scene.Sled;
+    }
+
+    private readonly List<Line> paws = [];
+    private readonly HashSet<FirStop> marked = [];
+    private Line? tail, stream;
+    private double? dogStop;
+
+    private void BuildDog(Canvas dog)
+    {
+        const int fur = 0xc47632;
+        for (int i = 0; i < 4; i++)
+        {
+            double hip = i < 2 ? -9 : 7;
+            paws.Add(Stroke(dog, i % 2 == 0 ? 0x713918 : fur, hip, -9, hip, -2, 3));
+        }
+        tail = Stroke(dog, fur, -12, -13, -20, -20, 3);
+        Box(dog, fur, -14, -17, 26, 11, 5);
+        Box(dog, 0xffe6bd, 4, -15, 7, 9, 3);
+        Box(dog, 0xdd3933, 5, -17, 7, 3);
+        Box(dog, fur, 6, -25, 12, 10, 4);
+        Box(dog, 0x653519, 5, -25, 5, 9, 2);
+        Box(dog, 0xffe6bd, 13, -20, 9, 5, 2);
+        Box(dog, 0x221912, 19, -21, 4, 3);
+        Box(dog, 0x221912, 13, -23, 2, 2);
+        stream = Stroke(dog, 0xffdf71, -8, -8, -14, -2, 1);
+        stream.Opacity = 0;
+    }
+
+    private void DrawDog(double time, double width)
+    {
+        const double duration = 2.4;
+        if (dogStop is double stop && time - stop >= duration)
+        {
+            started += duration;
+            dogStop = null;
+        }
+        double travel = ((dogStop ?? time) - started) * 70;
+        double x = direction > 0 ? travel - 40 : width + 40 - travel;
+        if (travel > width + 70) { EndScene(); return; }
+        if (dogStop == null)
+            foreach (var fir in planted)
+            {
+                double past = (x - Canvas.GetLeft(fir.Fir)) * direction;
+                if (fir.Fallen || past < 12 || past > 24 || !marked.Add(fir)) continue;
+                dogStop = time;
+                stream!.X2 = -past;
+                stream.Y2 = Surface(Canvas.GetLeft(fir.Fir)) - Surface(x) - 2;
+                break;
+            }
+        double t = time - (dogStop ?? time);
+        double lift = Ease(t, .12, .5) - Ease(t, 1.94, 2.32);
+        double run = dogStop == null ? 1 : 0;
+        double phase = travel * .31;
+        Canvas.SetLeft(actor!, x);
+        Canvas.SetTop(actor!, Surface(x) - run * Math.Abs(Math.Sin(phase)));
+        tail!.X2 = -21 + 3 * Math.Sin(time * 16);
+        tail.Y2 = -19 - 5 * Math.Sin(time * 16);
+        for (int i = 0; i < paws.Count; i++)
+        {
+            var paw = paws[i];
+            double stride = run * (i is 0 or 3 ? 1 : -1);
+            paw.X2 = paw.X1 + stride * 5 * Math.Sin(phase) - (i == 1 ? 7 * lift : 0);
+            paw.Y2 = -1.5 - Math.Max(0, stride * 4 * Math.Cos(phase)) - (i == 1 ? 10 * lift : 0);
+        }
+        stream!.Opacity = .8 * (Ease(t, .52, .66) - Ease(t, 1.78, 1.92));
+    }
     private Canvas? tree;
     private bool plantTree;
     private double ResumeAt => current != Scene.Tree ? 2.48 : plantTree ? 4.85 : 3.85;
@@ -321,8 +394,7 @@ internal sealed partial class SeasonalBackground
 
     private void BeginScene(double time, double width, Scene? forced = null)
     {
-        current = forced ?? Scenes[Random.Shared.Next(Scenes.Length)];
-        if (forced == null) nextStart = time + SceneInterval;
+        current = forced ?? NextScene(time);
         started = time;
         direction = Random.Shared.Next(2) == 0 ? 1 : -1;
         previousX = direction > 0 ? -40 : width + 40;
@@ -330,6 +402,9 @@ internal sealed partial class SeasonalBackground
         const int navy = 0x203347, yellow = 0xffc124, red = 0xe84135;
         switch (current)
         {
+            case Scene.Dog:
+                BuildDog(actor);
+                break;
             case Scene.Plow:
                 BuildPlow(actor);
                 break;
@@ -533,8 +608,9 @@ internal sealed partial class SeasonalBackground
     private void DrawWinterScene(double time, double width, double height)
     {
         AnimateTrees(time);
-        if (actor == null && time >= nextStart) BeginScene(time, width);
+        if (actor == null && time >= Math.Min(nextStart, Math.Min(nextPlow, nextWind))) BeginScene(time, width);
         if (actor == null) return;
+        if (current == Scene.Dog) { DrawDog(time, width); return; }
         // Freeze both the gait and the slip timer until the child is seated again.
         double duration = repairing == null ? VisitDuration : RepairDuration;
         if (visiting != null && time - visitStart >= duration)
@@ -647,6 +723,10 @@ internal sealed partial class SeasonalBackground
     {
         if (actor == null) return;
         overlay.Children.Remove(actor);
+        paws.Clear();
+        marked.Clear();
+        tail = stream = null;
+        dogStop = null;
         if (rope != null) overlay.Children.Remove(rope);
         if (sled != null) overlay.Children.Remove(sled);
         if (child != null) overlay.Children.Remove(child);

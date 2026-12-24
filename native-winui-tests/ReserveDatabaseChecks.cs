@@ -19,6 +19,25 @@ internal static class ReserveDatabaseChecks
             snapshot.Database.Projects.Single().Name == "Reserve test",
             "The released reserve can be reopened and contains a dated database snapshot");
         reopened.Dispose();
+        var foreign = Path.Combine(folder, "vitancut-reserve-session-other (1).json");
+        void SetExpiry(int minutes) => File.WriteAllText(foreign, System.Text.Json.JsonSerializer.Serialize(
+            new { ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(minutes) }));
+        using (var active = ReserveDatabaseStore.TryOpen(folder)!)
+        {
+            SetExpiry(5);
+            bool blocked = false;
+            try { active.Write(new Database()); } catch (IOException) { blocked = true; }
+            check(blocked && active.Read()!.Database.Projects.Single().Name == "Reserve test",
+                "Late synced session copy blocks writes and preserves the snapshot");
+        }
+        check(File.Exists(foreign) && ReserveDatabaseStore.TryOpen(folder) == null,
+            "A foreign session survives local close and prevents reopening");
+        SetExpiry(-1);
+        using (var recovered = ReserveDatabaseStore.TryOpen(folder))
+            check(recovered != null, "Expired foreign session no longer blocks opening");
+        var legacy = Path.Combine(folder, "vitancut-reserve.json (1).lock");
+        File.WriteAllText(legacy, "busy");
+        check(ReserveDatabaseStore.TryOpen(folder) == null, "Recent legacy lock copy is detected");
         RunSyncAsync(check, output).GetAwaiter().GetResult();
     }
 
