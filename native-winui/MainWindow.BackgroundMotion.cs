@@ -36,6 +36,8 @@ public sealed partial class MainWindow
         Add("Порыв ветра", SeasonalBackground.Scene.Wind);
         Add("Человек с ёлкой", SeasonalBackground.Scene.Tree);
         Add("Падение с ёлкой", SeasonalBackground.Scene.Tree, forceFall: true);
+        Add("Собака", SeasonalBackground.Scene.Dog);
+        Add("Догонялки", SeasonalBackground.Scene.Chase);
         panel.Activated += (_, args) =>
         {
             _winterPanelActive = args.WindowActivationState != WindowActivationState.Deactivated;
@@ -44,7 +46,7 @@ public sealed partial class MainWindow
         bool open = true;
         panel.Closed += (_, _) => { open = false; _winterPanelActive = false; QueueBackgroundActivity(); };
         Closed += (_, _) => { if (open) panel.Close(); };
-        panel.AppWindow.ResizeClient(new Windows.Graphics.SizeInt32(280, 285));
+        panel.AppWindow.ResizeClient(new Windows.Graphics.SizeInt32(280, 385));
         panel.Activate();
     }
 #endif
