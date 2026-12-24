@@ -38,8 +38,60 @@ internal sealed class ReserveDatabaseStore : IDisposable
         Status = "busy", ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(5)
     }));
 
+    private static void ConsolidateLocks(string directory, string own)
+    {
+        var groups = new Dictionary<string, DateTimeOffset>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in Directory.EnumerateFiles(directory, "vitancut-reserve*"))
+        {
+            var name = Path.GetFileName(file);
+            if (name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!name.StartsWith("vitancut-reserve-session-", StringComparison.OrdinalIgnoreCase) &&
+                !name.EndsWith(".lock", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!System.Text.RegularExpressions.Regex.IsMatch(name, @"\s*\(\d+\)(?=\.|$)")) continue;
+            var canonical = Path.Combine(directory,
+                System.Text.RegularExpressions.Regex.Replace(name, @"\s*\(\d+\)(?=\.|$)", ""));
+            if (string.Equals(canonical, own, StringComparison.OrdinalIgnoreCase)) continue;
+            var expires = LockExpiry(file);
+            if (expires > DateTimeOffset.UtcNow && expires > groups.GetValueOrDefault(canonical))
+                groups[canonical] = expires;
+        }
+        foreach (var (canonical, expires) in groups)
+        {
+            try
+            {
+                if (expires <= LockExpiry(canonical)) continue;
+                AtomicJsonFile.Write(canonical, JsonSerializer.Serialize(new { Status = "busy", ExpiresAt = expires }));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // The original copies still block writes if the synced file cannot be updated.
+            }
+        }
+    }
+
+    private static DateTimeOffset LockExpiry(string file)
+    {
+        try
+        {
+            var json = File.ReadAllText(file);
+            if (json.Length == 0) return default;
+            try
+            {
+                using var data = JsonDocument.Parse(json);
+                if (data.RootElement.ValueKind == JsonValueKind.Object &&
+                    data.RootElement.TryGetProperty("ExpiresAt", out var value) &&
+                    value.ValueKind == JsonValueKind.String && value.TryGetDateTimeOffset(out var expires))
+                    return expires;
+            }
+            catch (JsonException) { }
+            return File.GetLastWriteTimeUtc(file).AddMinutes(5);
+        }
+        catch (FileNotFoundException) { return default; }
+    }
+
     private static bool Busy(string directory, string own)
     {
+        ConsolidateLocks(directory, own);
         foreach (var file in Directory.EnumerateFiles(directory, "vitancut-reserve*"))
         {
             if (string.Equals(file, own, StringComparison.OrdinalIgnoreCase)) continue;
@@ -60,8 +112,7 @@ internal sealed class ReserveDatabaseStore : IDisposable
             }
             else if (name.Contains(".lock", StringComparison.OrdinalIgnoreCase))
             {
-                var info = new FileInfo(file);
-                if (info.Exists && info.Length > 0 && info.LastWriteTimeUtc > DateTime.UtcNow.AddMinutes(-5)) return true;
+                if (LockExpiry(file) > DateTimeOffset.UtcNow) return true;
             }
         }
         return false;
